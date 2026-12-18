@@ -1,0 +1,11 @@
+.DS_Store
+.venv/
+__pycache__/
+.env
+.env.*
+!.env.example
+data/
+*.jsonl
+*.db
+*.sqlite*
+/docs/interview-dr-huang.md
