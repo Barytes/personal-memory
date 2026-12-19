@@ -5,7 +5,7 @@ import { loadSources, updateSources } from "./config.ts";
 import { directory, discover, sourceName, supportedSources } from "./discovery.ts";
 import { listJsonlFiles } from "./list-jsonl-files.ts";
 
-import { query } from "./library.ts";
+import { runQuery } from "./query-cli.ts";
 import { findIndexes } from "./connectors/titles.ts";
 
 const choices = supportedSources.join("|");
@@ -38,7 +38,9 @@ async function main([command, action, name, ...args]: string[]) {
     return;
   }
 
-  if (["list", "read", "search"].includes(command)) return query(command, process.argv.slice(3));
+  if (command === "list" || command === "read" || command === "search") {
+    return runQuery(command, process.argv.slice(3));
+  }
   if (command === "files" && !name) {
     const sources = await loadSources();
     const selected = action ? [sourceName(action)] : Object.keys(sources).map(sourceName);

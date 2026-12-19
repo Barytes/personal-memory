@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -47,4 +47,22 @@ test("失效位置报错，继续列举同一来源及其他来源", t => {
   assert.match(result.stdout, /^agy .*ok.jsonl/m);
   assert.ok(result.stderr.includes(missing));
   assert.match(result.stderr, /codex/);
+});
+
+test("不可读子目录不影响同级目录的文件", t => {
+  const { register, run } = fixture(t);
+  const root = register("codex", "sessions");
+  const blocked = join(root, "blocked");
+  mkdirSync(blocked, { mode: 0 });
+  try {
+    mkdirSync(join(root, "valid"));
+    writeFileSync(join(root, "valid", "ok.jsonl"), "");
+    const result = run("files", "codex");
+    if (process.getuid?.() === 0) return t.skip("root 可绕过目录权限");
+    assert.match(result.stdout, /valid\/ok\.jsonl/);
+    assert.ok(result.stderr.includes(blocked));
+    assert.equal(result.status, 1);
+  } finally {
+    chmodSync(blocked, 0o700);
+  }
 });

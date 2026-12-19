@@ -1,4 +1,3 @@
-import { parseArgs, stripVTControlCharacters } from "node:util";
 import { loadSources } from "./config.ts";
 import { sourceName, type Source } from "./discovery.ts";
 import { codex } from "./connectors/codex.ts";
@@ -30,50 +29,29 @@ export async function library(filter: string | undefined, report: Report) {
   return result.sort((a,b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || a.id.localeCompare(b.id));
 }
 
-export async function query(command: string, args: string[]) {
-  const { positionals, values } = parseArgs({ args, allowPositionals: true, options: {
-    source: { type: "string" }, json: { type: "boolean" }, commentary: { type: "boolean" },
-  } });
-  const [arg] = positionals;
-  if (positionals.length > 1 || (command !== "list" && !arg?.trim()) ||
-      (command === "list" && arg && values.source)) throw new Error("参数错误，查看 memory --help");
-  const sessions = await library(command === "list" ? arg ?? values.source : values.source, (path, reason) => {
-    console.error(path, reason);
-    process.exitCode = 1;
-  });
+export type Query = { command: "list" } | {
+  command: "read" | "search";
+  value: string;
+  commentary?: boolean;
+};
+
+export function query(sessions: Awaited<ReturnType<typeof library>>, request: Query) {
   const output = [];
   for (const session of sessions) {
     const { source, id, title, updatedAt, createdAt } = session;
     const key = source + ":" + id;
-    if (command === "read" && !id.startsWith(arg) && !key.startsWith(arg)) continue;
+    if (request.command === "read" && !id.startsWith(request.value) && !key.startsWith(request.value)) continue;
     const summary = { source, id, title, createdAt, updatedAt, metadata: session.metadata };
-    if (command === "list") {
+    if (request.command === "list") {
       output.push({ ...summary, messages: undefined });
       continue;
     }
-    const messages = session.messages.filter(m => (values.commentary || !m.commentary) &&
-      (command === "read" || m.text.toLowerCase().includes(arg.toLowerCase())));
+    const messages = session.messages.filter(m => (request.commentary || !m.commentary) &&
+      (request.command === "read" || m.text.toLowerCase().includes(request.value.toLowerCase())));
     if (messages.length) output.push({ ...summary, messages });
   }
-  if (command === "read" && output.length !== 1) {
+  if (request.command === "read" && output.length !== 1) {
     throw new Error(output.length ? "前缀不唯一，请使用更长的 ID 或 来源:ID" : "未找到会话");
   }
-  if (values.json) return console.log(JSON.stringify(command === "read" ? output[0] : output));
-  for (const row of output) {
-    let size = 8;
-    while (size < row.id.length && sessions.some(other => other.source === row.source &&
-      other.id !== row.id && other.id.startsWith(row.id.slice(0, size)))) size++;
-    const label = row.source + ":" + row.id.slice(0, size);
-    const time = row.updatedAt ? new Date(row.updatedAt).toLocaleString("sv-SE") : "—";
-    console.log(stripVTControlCharacters(`${label}  ${time}  ${row.title.replace(/\s+/g," ")}`));
-    if (row.messages) for (const m of row.messages) {
-      let text = m.text;
-      if (command === "search") {
-        const at = text.toLowerCase().indexOf(arg.toLowerCase());
-        text = text.slice(Math.max(0, at - 40), at + arg.length + 60).replace(/\s+/g," ");
-      }
-      console.log(stripVTControlCharacters(`  ${m.role}  ${text}`));
-    }
-  }
-  if (!output.length) console.log("没有匹配的会话");
+  return output;
 }

@@ -106,3 +106,13 @@ test("新归档需确认；跨目录主线程合并、排序、去重并保留�
   assert.deepEqual(read.messages.map(m => m.text), ["first", "middle", "last"]);
   assert.equal(read.metadata.cwd, "/work/diary");
 });
+
+test("查询可直接使用内存中的会话，不需要 CLI 或注册配置", async () => {
+  const { query } = await import("../src/library.ts");
+  const sessions = [{ id: "abcdef", source: "codex", title: "示例", messages: [
+    { text: "Memory", role: "user" }, { text: "其他", role: "assistant" }
+  ] }];
+  const result = query(sessions, { command: "search", value: "memory" });
+  assert.deepEqual(result[0].messages, [sessions[0].messages[0]]);
+  assert.equal(query(sessions, { command: "read", value: "abc" })[0].messages.length, 2);
+});
