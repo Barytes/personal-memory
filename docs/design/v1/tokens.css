@@ -1,0 +1,44 @@
+@font-face {
+  font-family: Figtree;
+  src: url(fonts/figtree.woff2) format("woff2");
+  font-weight: 300 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Newsreader;
+  src: url(fonts/newsreader.woff2) format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --paper: #faf9f3;
+  --ink: #20241e;
+  --soft: #676b60;
+  --line: #e3e4da;
+  --tint: #eeefe6;
+  --surface: #fff;
+  --seed: #def194;
+  --spot: #526325;
+  --ui: Figtree, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --display: Newsreader, "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+  --wordmark: 500 26px/1 var(--display);
+  --title: 500 30px/1.4 var(--display);
+  --reading: 400 16px/1.8 var(--ui);
+  --caption: 450 13px/1.5 var(--ui);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --inset: 24px;
+  --hit: 44px;
+  --compose: 60px;
+  --column: 600px;
+  --capsule: 32px;
+  --sheet: 24px;
+  --thumb: 10px;
+  --lift: 0 6px 22px #25291b0b, 0 2px 5px #25291b05;
+  --ease: 180ms ease-out;
+}

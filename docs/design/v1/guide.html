@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Memory · 视觉手册 1.0</title>
+    <link rel="stylesheet" href="ui.css" />
+    <style>
+      body {
+        background: var(--tint);
+      }
+      .book {
+        max-width: 1120px;
+        margin: auto;
+        padding: 0 58px;
+        background: var(--paper);
+      }
+      .mast,
+      .between {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+      #front {
+        padding: 40px 58px 0;
+        margin: 0 -58px;
+      }
+      .mast {
+        border-bottom: 1px solid var(--ink);
+        padding-bottom: 16px;
+      }
+      .mast small,
+      label {
+        font: 550 12px/1.45 var(--ui);
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      section {
+        padding: 30px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      section:last-child {
+        border: 0;
+      }
+      .hero {
+        padding: 48px 0;
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        align-items: center;
+      }
+      .hero img {
+        width: 100%;
+      }
+      .hero h1 {
+        font: 470 clamp(70px, 10vw, 136px)/1 var(--display);
+        letter-spacing: -0.065em;
+      }
+      .hero p {
+        font: var(--title);
+        font-size: 23px;
+      }
+      .swatches {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 14px;
+        margin-top: 20px;
+      }
+      .swatches i {
+        display: block;
+        height: 72px;
+        border-radius: 10px;
+        border: 1px solid #0001;
+        margin-bottom: 8px;
+      }
+      .swatches span {
+        font-size: 14px;
+      }
+      .swatches small {
+        display: block;
+        text-transform: uppercase;
+      }
+      .pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 56px;
+        margin: 0;
+      }
+      .family {
+        font: 500 42px/1.15 var(--display);
+        letter-spacing: -1px;
+      }
+      .pair label,
+      .title {
+        display: block;
+        color: var(--spot);
+        margin-bottom: 18px;
+      }
+      strong {
+        font-weight: 550;
+      }
+      .specimen {
+        padding: 18px 0 9px;
+      }
+      .type {
+        display: grid;
+        gap: 8px;
+      }
+      .type small {
+        display: block;
+      }
+      .controls {
+        display: grid;
+        gap: 14px;
+      }
+      .controls .dock {
+        margin: 0;
+        pointer-events: none;
+      }
+      .links {
+        display: flex;
+        gap: 18px;
+        font-size: 14px;
+      }
+      .assets {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .assets img {
+        height: 84px;
+      }
+      .assets a:first-child img {
+        height: 60px;
+      }
+      .assets a:last-child img {
+        border-radius: 22px;
+      }
+      .assets small {
+        display: block;
+        margin-top: 8px;
+        text-align: center;
+      }
+      .row {
+        margin-top: 24px;
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+      }
+      .cols img {
+        width: 100%;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+      }
+      .cols a {
+        font-size: 14px;
+      }
+      .cols small {
+        display: block;
+        margin: 12px 0 24px;
+      }
+      .cover {
+        border-bottom: 1px solid var(--line);
+      }
+      .token {
+        padding: 8px 14px;
+        background: var(--seed);
+        border-radius: 20px;
+      }
+      @media (max-width: 800px) {
+        .book {
+          padding: 24px;
+        }
+        #front {
+          margin: 0;
+          padding: 0;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+          gap: 24px;
+        }
+        .hero img {
+          width: 220px;
+          grid-row: 1;
+        }
+        .mast small {
+          display: none;
+        }
+        .links {
+          gap: 8px;
+          font-size: 12px;
+        }
+        .links a:first-child {
+          display: none;
+        }
+        .pair {
+          grid-template-columns: 1fr;
+          gap: 32px;
+        }
+        .swatches {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .cols {
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+        }
+        .family {
+          font-size: 32px;
+        }
+        .assets img {
+          height: 58px;
+        }
+        .hero p {
+          font-size: 19px;
+        }
+        .pair > * {
+          min-width: 0;
+        }
+        .assets a:first-child img {
+          height: 42px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="book">
+      <div id="front">
+        <div class="mast">
+          <div class="brand">
+            <img alt="" src="assets/mark.svg" />
+            Memory
+          </div>
+          <small>Visual identity &nbsp; / &nbsp; 01 &nbsp; · &nbsp; v1.0</small>
+          <div class="links">
+            <a href="#screens">关键页面</a>
+            <a class="token" href="index.html">体验原型 ↗</a>
+          </div>
+        </div>
+        <section class="hero">
+          <div>
+            <h1>Memory</h1>
+            <p>个人记录 · 视觉设计手册</p>
+          </div>
+          <img alt="飞燕衔着一枝叶子" src="assets/flight.svg" />
+        </section>
+        <section>
+          <div class="between">
+            <label>01　色彩 / Palette</label>
+            <small>暖白铺底，墨色阅读，芽绿提示行动。</small>
+          </div>
+          <div class="swatches" id="swatches"></div>
+        </section>
+        <section class="pair">
+          <div>
+            <label>02　字体 / Typography</label>
+            <div class="family">Memory　此刻</div>
+            <small>Newsreader + 宋体　·　字标与标题</small>
+            <div class="specimen">
+              <p>散步回来，记下今天最喜欢的十分钟。</p>
+              <small>Figtree + 苹方　·　正文 16 / 28.8</small>
+            </div>
+          </div>
+          <div>
+            <label>03　图形 / Artwork</label>
+            <div class="assets">
+              <a href="assets/mark.svg">
+                <img src="assets/mark.svg" alt="飞燕" />
+                <small>标志</small>
+              </a>
+              <a href="assets/nest.svg">
+                <img src="assets/nest.svg" alt="折页" />
+                <small>折页插图</small>
+              </a>
+              <a href="assets/app-icon.svg">
+                <img src="assets/app-icon.svg" alt="应用图标" />
+                <small>应用图标</small>
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+      <section class="pair">
+        <div>
+          <label>04　输入 / Composer</label>
+          <div class="controls" id="controls">
+            <div class="dock">
+              <button aria-label="添加">
+                <svg
+                  width="23"
+                  height="23"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M5 12H19M12 5V19"></path>
+                </svg>
+              </button>
+              <textarea
+                rows="1"
+                aria-label="记录文字"
+                placeholder="记下这一刻…"
+                style=""
+              ></textarea>
+              <button id="extraMic" class="closed" aria-label="追加录音">
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M8.5 6a3.5 3.5 0 017 0v6a3.5 3.5 0 01-7 0zM5 11v1a7 7 0 0014 0v-1M12 19v3"
+                  ></path>
+                </svg>
+              </button>
+              <button id="go" class="solid" aria-label="录音">
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path
+                    d="M8.5 6a3.5 3.5 0 017 0v6a3.5 3.5 0 01-7 0zM5 11v1a7 7 0 0014 0v-1M12 19v3"
+                  ></path>
+                </svg>
+              </button>
+            </div>
+            <div class="dock listening">
+              <button aria-label="取消">
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M6 6l12 12M18 6L6 18"></path>
+                </svg>
+              </button>
+              <span class="num" id="clock">00:18</span>
+              <span class="wave">
+                <i style="height: 35%"></i>
+                <i style="height: 9%"></i>
+                <i style="height: 61%"></i>
+                <i style="height: 11%"></i>
+                <i style="height: 71%"></i>
+                <i style="height: 17%"></i>
+                <i style="height: 63%"></i>
+                <i style="height: 24%"></i>
+                <i style="height: 42%"></i>
+                <i style="height: 30%"></i>
+                <i style="height: 17%"></i>
+                <i style="height: 30%"></i>
+                <i style="height: 18%"></i>
+                <i style="height: 24%"></i>
+                <i style="height: 21%"></i>
+                <i style="height: 13%"></i>
+                <i style="height: 11%"></i>
+                <i style="height: 15%"></i>
+                <i style="height: 35%"></i>
+                <i style="height: 18%"></i>
+                <i style="height: 58%"></i>
+                <i style="height: 12%"></i>
+                <i style="height: 72%"></i>
+                <i style="height: 20%"></i>
+                <i style="height: 72%"></i>
+                <i style="height: 37%"></i>
+                <i style="height: 58%"></i>
+                <i style="height: 49%"></i>
+                <i style="height: 37%"></i>
+                <i style="height: 49%"></i>
+                <i style="height: 19%"></i>
+                <i style="height: 36%"></i>
+                <i style="height: 9%"></i>
+                <i style="height: 12%"></i>
+                <i style="height: 11%"></i>
+                <i style="height: 31%"></i>
+                <i style="height: 20%"></i>
+                <i style="height: 46%"></i>
+                <i style="height: 31%"></i>
+                <i style="height: 47%"></i>
+                <i style="height: 38%"></i>
+                <i style="height: 33%"></i>
+                <i style="height: 38%"></i>
+                <i style="height: 9%"></i>
+              </span>
+              <button class="solid" aria-label="结束并保存">
+                <svg
+                  width="21"
+                  height="21"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M4 12l5 5 11-11"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label>05　版式 / Layout</label>
+          <div class="type">
+            <p>
+              标题与内容之间留出呼吸的空间。
+              <br />
+              用户照片保留原色，插图只出现在空白处。
+            </p>
+            <small>
+              正文边距 24　·　内容列上限 600　·　触控区 44
+              <br />
+              输入栏高度 60　·　圆角 32　·　间距基准 4
+            </small>
+          </div>
+        </div>
+      </section>
+      <section id="screens">
+        <div class="between">
+          <label>06　页面 / Screen states</label>
+          <a class="links" href="index.html#capture">打开专注记录 ↗</a>
+        </div>
+        <div class="cols row" id="gallery"></div>
+        <a href="proofs/desktop.png">桌面时间线 ↗</a>
+      </section>
+      <section class="between">
+        <div class="links">
+          <a href="tokens.css">样式变量</a>
+          <a href="assets/flight.svg">主插图</a>
+          <a href="proofs/icon.png">图标 1024</a>
+        </div>
+        <small>Memory · 1.0</small>
+      </section>
+    </div>
+    <script>
+      const pairs = [
+        ["paper", "纸白"],
+        ["tint", "浅灰绿"],
+        ["seed", "芽绿"],
+        ["spot", "苔绿"],
+        ["soft", "石灰"],
+        ["ink", "墨黑"],
+      ];
+      const styles = getComputedStyle(document.documentElement);
+      document.querySelector("#swatches").innerHTML = pairs
+        .map(
+          ([key, n]) =>
+            '<div><i style="background:var(--' +
+            key +
+            ')"></i><span>' +
+            n +
+            "</span><small>" +
+            styles.getPropertyValue("--" + key) +
+            "</small></div>",
+        )
+        .join("");
+      document.querySelector("#gallery").innerHTML = [
+        ["timeline", "首页 · 时间线"],
+        ["capture", "专注记录"],
+        ["voice", "录音中"],
+        ["writing", "混合输入"],
+        ["attach", "添加附件"],
+        ["files", "个人空间"],
+      ]
+        .map(
+          ([key, n]) =>
+            '<a href="proofs/' +
+            key +
+            '.png"><img alt="' +
+            n +
+            '" src="proofs/' +
+            key +
+            '.png"><small>' +
+            n +
+            "</small></a>",
+        )
+        .join("");
+    </script>
+  </body>
+</html>

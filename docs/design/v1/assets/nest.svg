@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 160">
+<title>Memory · 折页</title>
+<circle cx="128" cy="78" r="70" fill="#def194"/>
+<g stroke="#20241e" stroke-linejoin="round" stroke-linecap="round" stroke-width="3">
+<path d="M19 77q49-15 104 13 50-26 116-16l-18 67q-51-12-99 9-53-22-86-8Z" fill="#20241e"/>
+<path d="M123 139Q96 117 47 121L34 57Q81 48 125 82Q173 41 225 52L211 120Q152 114 123 139Z" fill="#faf9f3"/>
+<path d="M124 139Q103 106 68 98L57 35Q102 45 125 82L124 139Q145 105 189 98L202 29Q150 44 125 82" fill="#faf9f3"/>
+<path d="M117 50q-6-9-20-18m33 19 4-24m9 21 13-17M24 38l-12-6m9 17H5" fill="none"/>
+</g></svg>
