@@ -1,0 +1,1172 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Memory / 24 种记录方式</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f8f7f2;
+        color: #282821;
+        font:
+          15px/1.62 system-ui,
+          "PingFang SC",
+          sans-serif;
+      }
+      main {
+        max-width: 1360px;
+        margin: auto;
+        padding: 0 4% 110px;
+      }
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      button {
+        border: none;
+        padding: 0;
+        background: none;
+      }
+      button:hover,
+      a:hover {
+        opacity: 0.75;
+      }
+      header,
+      .row,
+      footer,
+      nav,
+      .top,
+      .paging,
+      .spread {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header {
+        padding: 23px 0;
+        border-bottom: 1px solid #d7d7cd;
+      }
+      .label,
+      small {
+        font:
+          500 12px/1.5 ui-monospace,
+          monospace;
+        letter-spacing: 0.035em;
+        color: #63665e;
+      }
+      .logo {
+        font: italic 600 23px Georgia;
+        letter-spacing: -1px;
+      }
+      h1 {
+        font:
+          500 clamp(32px, 4vw, 55px)/1.18 "Songti SC",
+          serif;
+        margin: 38px 0 14px;
+      }
+      p {
+        margin: 0;
+      }
+      p.lead {
+        color: #5d5e55;
+        max-width: 780px;
+      }
+      nav {
+        justify-content: flex-start;
+        overflow: auto;
+        padding: 25px 0 22px;
+        scrollbar-width: none;
+        position: sticky;
+        top: 0;
+        background: #f8f7f2f5;
+        z-index: 3;
+      }
+      nav button,
+      .chip,
+      .primary,
+      .ghost {
+        white-space: nowrap;
+        padding: 8px 15px;
+        border-radius: 30px;
+        background: #ecebe4;
+        font-size: 14px;
+      }
+      nav button.active,
+      .primary {
+        color: white;
+        background: #27291f;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 38px 22px;
+      }
+      .preview {
+        background: var(--wash);
+        border-radius: 19px;
+        position: relative;
+        padding: 24px 8px;
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: center;
+        text-align: left;
+        overflow: hidden;
+      }
+      .preview > small {
+        position: absolute;
+        top: 15px;
+        left: 16px;
+      }
+      .card h2 {
+        font-size: 19px;
+        margin: 15px 0 5px;
+        letter-spacing: -0.025em;
+      }
+      .card p {
+        color: #595b53;
+        font-size: 14px;
+        min-height: 46px;
+      }
+      .card .row {
+        margin-top: 12px;
+        font-size: 13px;
+      }
+      .row a {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .next {
+        font-weight: 600;
+        color: #303e26;
+      }
+      .phone {
+        font:
+          14px/1.55 -apple-system,
+          "PingFang SC",
+          sans-serif;
+        background: #fffefa;
+        position: relative;
+        width: 262px;
+        height: 360px;
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        border-radius: 25px;
+        padding: 18px 16px 14px;
+        border: 1px solid #2222;
+        box-shadow: 0 9px 24px #38312210;
+        overflow: hidden;
+        color: #252823;
+        flex: none;
+      }
+      .top {
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        padding-bottom: 4px;
+      }
+      .top i {
+        font: normal 19px/1 Georgia;
+      }
+      .pane {
+        display: flex;
+        flex-direction: column;
+        gap: 11px;
+        flex: 1;
+        justify-content: center;
+      }
+      .phone small {
+        font: 12px/1.45 system-ui;
+        letter-spacing: 0;
+      }
+      .phone b {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .phone .serif {
+        font:
+          500 23px/1.45 "Songti SC",
+          serif;
+        letter-spacing: 0.02em;
+      }
+      .foot {
+        text-align: center;
+        padding: 10px 12px;
+        border-radius: 22px;
+        background: var(--deep);
+        color: #fff;
+        font-size: 13px;
+      }
+      .box,
+      .rev,
+      .bubble {
+        padding: 12px 13px;
+        border-radius: 14px;
+        background: var(--pale);
+      }
+      .bubble {
+        border-bottom-right-radius: 3px;
+        align-self: flex-end;
+        max-width: 92%;
+      }
+      .rev {
+        border-radius: 14px 14px 14px 3px;
+        background: #f1f1ec;
+        max-width: 90%;
+      }
+      .cells {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 7px;
+      }
+      .cells .box {
+        min-height: 78px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 10px;
+      }
+      .cells .box:nth-child(2n) {
+        background: #f3f2ee;
+      }
+      .entry {
+        border-bottom: 1px solid #24282018;
+        padding: 7px 0;
+      }
+      .center {
+        text-align: center;
+      }
+      .num {
+        font: 44px/1.04 Georgia;
+        letter-spacing: -0.03em;
+      }
+      .phone .rule {
+        height: 1px;
+        background: #24282020;
+      }
+      .audio {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        height: 40px;
+      }
+      .audio i {
+        background: var(--deep);
+        width: 3px;
+        border-radius: 4px;
+      }
+      .mic {
+        border-radius: 50%;
+        height: 75px;
+        width: 75px;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        background: var(--deep);
+        box-shadow: 0 0 0 6px var(--pale);
+        margin: 14px auto;
+      }
+      .photo {
+        border-radius: 12px;
+        height: 112px;
+        background:
+          radial-gradient(circle at 67% 39%, #ffe3a6 0 6%, transparent 6.5%),
+          linear-gradient(
+            159deg,
+            transparent 0 66%,
+            #334a43 66% 74%,
+            #243734 74% 100%
+          ),
+          linear-gradient(22deg, #697759 0 40%, transparent 40%),
+          linear-gradient(#b5cccf, #f2cbab 60%, #768f94);
+      }
+      .photo.alt {
+        filter: hue-rotate(53deg);
+      }
+      .photo.thumb {
+        width: 55px;
+        height: 54px;
+        flex-shrink: 0;
+      }
+      .mini {
+        background: var(--pale);
+        border-radius: 12px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 3px;
+      }
+      .tiles i {
+        font: 12px/25px system-ui;
+        text-align: center;
+        border-radius: 50%;
+      }
+      .tiles i:nth-child(3n + 1) {
+        background: var(--pale);
+      }
+      .tiles i:last-child {
+        background: var(--deep);
+        color: #fff;
+      }
+      .sel {
+        border: 1px solid var(--deep);
+      }
+      .mark {
+        background: var(--pale);
+        border-radius: 100% 50%;
+        width: 56px;
+        height: 56px;
+        margin: 5px auto;
+        display: grid;
+        place-items: center;
+        font: italic 29px Georgia;
+        color: var(--deep);
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+      }
+      .gallery .photo {
+        height: 59px;
+        border-radius: 4px;
+      }
+      .gallery .photo:nth-child(2n) {
+        filter: hue-rotate(120deg);
+      }
+      .gallery .photo:nth-child(3n) {
+        filter: hue-rotate(209deg);
+      }
+      .k {
+        display: grid;
+        grid-template-columns: repeat(8, 1fr);
+        gap: 4px;
+      }
+      .k i {
+        background: #fff;
+        text-align: center;
+        font: 14px/27px system-ui;
+        border-radius: 4px;
+        box-shadow: 0 1px #0002;
+      }
+      .activechip {
+        background: #242820;
+        color: white;
+      }
+      .focus {
+        color: var(--deep);
+      }
+      .dim {
+        color: #797b72;
+      }
+      .panel {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px;
+        align-items: center;
+      }
+      .side {
+        padding: 0 20px 0 0;
+      }
+      .side h2 {
+        font:
+          600 26px/1.3 "Songti SC",
+          serif;
+        margin: 9px 0 15px;
+      }
+      .side b {
+        display: block;
+        font-size: 13px;
+        color: #686c60;
+        margin: 14px 0 4px;
+      }
+      .side a {
+        display: inline-block;
+        margin: 18px 0;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .paging {
+        margin: 14px 0 0;
+      }
+      dialog {
+        background: #fffefb;
+        width: min(850px, 95vw);
+        border: 0;
+        border-radius: 24px;
+        padding: 20px;
+        color: inherit;
+        max-height: 96dvh;
+      }
+      dialog::backdrop {
+        background: #14161075;
+        backdrop-filter: blur(6px);
+      }
+      dialog .preview {
+        min-height: 446px;
+      }
+      dialog .row {
+        margin: 0 0 15px;
+      }
+      dialog .phone {
+        box-shadow: 0 10px 24px #2221;
+      }
+      .round {
+        background: #f1f2ec;
+        border-radius: 50%;
+        height: 32px;
+        width: 32px;
+      }
+      .chosen {
+        background: #dce7a2;
+      }
+      .pick {
+        border-radius: 50%;
+        width: 31px;
+        height: 31px;
+        font-size: 21px;
+      }
+      footer {
+        font-size: 13px;
+        max-width: 95vw;
+        width: max-content;
+        background: #262a20;
+        color: white;
+        padding: 10px 12px 10px 20px;
+        border-radius: 50px;
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 4;
+        box-shadow: 0 4px 30px #0002;
+      }
+      footer button {
+        background: #e3f0aa;
+        color: #222;
+        padding: 7px 16px;
+        border-radius: 30px;
+        white-space: nowrap;
+      }
+      footer span {
+        overflow: hidden;
+        max-height: 44px;
+      }
+      footer:empty {
+        display: none;
+      }
+      .smallprint {
+        margin-top: 56px;
+        color: #6c6e67;
+        font-size: 13px;
+      }
+      @media (max-width: 1040px) {
+        .grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      @media (max-width: 740px) {
+        .panel,
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .panel {
+          gap: 15px;
+        }
+        .side {
+          padding: 0 6px;
+        }
+        .preview > small {
+          display: none;
+        }
+        dialog {
+          padding: 14px;
+        }
+        .side h2 {
+          font-size: 23px;
+          margin: 6px 0;
+        }
+        .side b {
+          margin: 8px 0 2px;
+        }
+        dialog .preview {
+          min-height: 0;
+          padding: 14px;
+        }
+        dialog .row {
+          margin-bottom: 10px;
+        }
+        .side a {
+          margin: 8px 0;
+        }
+        .side {
+          font-size: 14px;
+        }
+        .card p {
+          min-height: auto;
+        }
+        nav {
+          padding: 16px 0;
+        }
+        .grid {
+          gap: 30px;
+        }
+        .paging {
+          position: sticky;
+          bottom: -14px;
+          background: #fffefb;
+          padding: 10px 0;
+        }
+        h1 {
+          margin-top: 26px;
+        }
+        .label {
+          font-size: 11px;
+        }
+        header {
+          padding: 18px 0;
+        }
+        footer {
+          width: 92vw;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="logo">Memory</span>
+        <span class="label">INTERACTION STUDIES　/　01 — 24</span>
+      </header>
+      <h1>除了时间线，还能怎么记？</h1>
+      <p class="lead">
+        选一个场景，点画面试一遍。每张图都是以 Memory
+        为例的交互草图，原产品链接在卡片下方。用 ＋ 选出喜欢的想法，横向比较。
+      </p>
+      <nav id="filters"></nav>
+      <div class="grid" id="cards"></div>
+      <p class="smallprint">
+        研究用原型 ·
+        所有内容、提醒和录音均为演示。不会获取权限或发送数据，选择只保留在当前页面。示意图不代表原产品的实际界面或已定需求。
+      </p>
+    </main>
+    <footer id="tray"></footer>
+    <dialog id="demo"></dialog>
+    <script>
+      const $ = (x) => document.getElementById(x),
+        d = $("demo");
+      const palette = [
+        ["#e4e9f5", "#e9eef9", "#384e81"],
+        ["#f0e6da", "#f6ece1", "#834730"],
+        ["#e2ebdf", "#e8f1e3", "#365c42"],
+        ["#eae4f3", "#efeaf7", "#615180"],
+        ["#eae9d7", "#f1efcf", "#5f6025"],
+        ["#f2dfe1", "#f8e8e8", "#864455"],
+      ];
+      const labels = [
+        "聊天与接续",
+        "写日记",
+        "快速收集",
+        "声音",
+        "看图整理",
+        "回顾与提醒",
+      ];
+      const h = (a, b) =>
+          '<div class="spread">' + a + "<small>" + b + "</small></div>",
+        s = (x) => '<div class="serif">' + x + "</div>",
+        small = (x) => "<small>" + x + "</small>",
+        box = (x) => '<div class="box">' + x + "</div>",
+        m = (x) => '<span class="mini">' + x + "</span>",
+        line = (x) => '<div class="entry">' + x + "</div>",
+        right = (x) => "<div class=bubble>" + x + "</div>",
+        left = (x) => "<div class=rev>" + x + "</div>",
+        center = (x) => "<div class=center>" + x + "</div>",
+        num = (x) => "<div class=num>" + x + "</div>",
+        cells = (a) => "<div class=cells>" + a.map(box).join("") + "</div>",
+        photo = '<div class="photo"></div>',
+        thumb = '<div class="photo thumb"></div>',
+        wave =
+          "<div class=audio>" +
+          Array.from(
+            { length: 49 },
+            (_, i) =>
+              '<i style="height:' +
+              (4 + 29 * Math.abs(Math.sin(i * 0.4) * Math.cos(i * 65))) +
+              'px"></i>',
+          ).join("") +
+          "</div>",
+        mic =
+          '<div class=mic><svg viewBox="0 0 24 24" width=32 height=32 fill=none stroke="currentColor" stroke-width=1.6><rect x=9 y=2 width=6 height=13 rx=3 /><path d="M5 10V12a7 7 0 0 0 14 0V10M12 19V22"/></svg></div>',
+        gallery = "<div class=gallery>" + photo.repeat(9) + "</div>",
+        mark = "<div class=mark>m</div>",
+        cal =
+          "<div class=tiles>" +
+          Array.from({ length: 30 }, (_, i) => "<i>" + (i + 1) + "</i>").join(
+            "",
+          ) +
+          "</div>",
+        key =
+          "<div class=k>" +
+          [..."QWERTYUIASDFGHJKZXCVBNM↵"]
+            .map((c) => "<i>" + c + "</i>")
+            .join("") +
+          "</div>";
+      const shots = {
+        1: "https://images.ctfassets.net/j22is2dtoxu1/lbas_img_xPaHE5CtJsFb6yUjzwfRyIJl9S7e3rulnRz9KnZl4mw/97511689ffe8e6f04c473e36d129f52d/lbas-12ee7d9d530d533d5aab8696e4b1924c8407beba61b7705116b3bc3783e03d07.png?fm=webp&q=80&w=1344",
+        14: "https://a9.io/voiceliner/1.1f094b57.png",
+        15: "https://www.notedapp.io/brand/art/iphone-pro%402x.png",
+        21: "https://i0.wp.com/dayoneapp.com/wp-content/uploads/2024/06/Thursday-06-Jun-2024-163259.png?quality=80&resize=506%2C1024&ssl=1",
+      };
+      const items = [
+        [
+          "ChatGPT Mobile",
+          "https://help.openai.com/en/articles/20001723-using-the-new-experience-in-the-chatgpt-mobile-app",
+          "从一句话开始",
+          "输入框兼顾新建和接续，历史从另一个入口打开。",
+          "新记录",
+          center(mark + s("想记点什么？")) +
+            small("最近") +
+            line("沿着湖边走了一圈　↗") +
+            line("产品笔记　↗"),
+          "＋　写下第一句　　　 ↑",
+          right("今天又多走了一站。") +
+            small("17:42　已保存") +
+            box("继续补充这件事…"),
+          "先存第一句话，再让用户选择是否接着写。保存后无需等待回答。",
+          "需要让用户看清下一句会新增还是追加。",
+        ],
+        [
+          "Telegram · Saved Messages",
+          "https://telegram.org/blog/new-saved-messages-and-9-more",
+          "发给自己",
+          "收藏消息既能连续翻阅，也能按原对话查看。",
+          "给自己　⌄",
+          right("湖边今天没什么风。") +
+            right(thumb) +
+            right("明天带本书来。") +
+            small("17:42　✓"),
+          "按来源重排　⇄",
+          line("私人记录　　　　　 2") +
+            line("读书群　　　　　　 1") +
+            line("我的设备　　　　　 1"),
+          "把保存变成熟悉的发送动作。切换视图后，同一份材料按来源排。",
+          "连续发三次容易产生三条互不关联的记录。",
+        ],
+        [
+          "Rosebud · Dig Deeper",
+          "https://help.rosebud.app/tools-for-growth/dig-deeper",
+          "追问一句",
+          "写完后可请求一次追问，或从几个问题中挑一个。",
+          "今天的日记",
+          s("走回来时，心情好像松了一点。") + small("已经保存　·　17:42"),
+          "再想一想　↗",
+          left("这次散步，哪个瞬间让你放松了？") +
+            right("坐在湖边，不看手机的那几分钟。"),
+          "只在主动请求时打开写作提示。这里展示预设问题，首版不接 AI。",
+          "自动追问会把随手记录变成任务。",
+        ],
+        [
+          "ChatGPT Voice",
+          "https://help.openai.com/en/articles/6825453-chatgpt-release-notes",
+          "说话时保留上下文",
+          "实时语音可以留在对话里，边说边看前文。",
+          "沿着湖边",
+          small("刚刚写下") + s("明天要不要再来？") + photo,
+          "给这段话加语音",
+          s("明天要不要再来？") + photo + wave + center("00:18　　Ⅱ　　✓"),
+          "开始录音时保留正在看的那张图和正文，用同一条 Record 收下语音。",
+          "没有接入语音对话，录音必须明确提示正在收音。",
+        ],
+        [
+          "Apple Journal",
+          "https://support.apple.com/guide/iphone/write-in-your-journal-iph9824e83ce/ios",
+          "先选一个瞬间",
+          "从照片或经历建议起笔，也可以从空白页写。",
+          "今天的片段",
+          photo + h("湖边 · 散步", "17:42") + line("从空白开始　＋"),
+          "从这张照片写起",
+          thumb +
+            s("这张照片里，你想留下什么？") +
+            box("风停下来以后，湖面像一张纸。"),
+          "先选自己带来的照片，轻触后写旁白。不会自动读取相册。",
+          "网页没有系统日记的经历建议能力。",
+        ],
+        [
+          "Grid Diary",
+          "https://apps.apple.com/us/app/grid-diary-journal-planner/id1392523148",
+          "选四格中的一格",
+          "一页放几个短问题。先答最想答的那一个。",
+          "今日四格",
+          cells(["看见了什么？", "在想什么？", "想记住谁？", "明天想试试…"]),
+          "选「在想什么」",
+          small("02　/　04") +
+            s("在想什么？") +
+            box("明天不带耳机，听一听路上的声音。"),
+          "允许只填一格。回顾时可以按同一个问题串起多天的回答。",
+          "固定问题不一定适合突然出现的灵感。",
+        ],
+        [
+          "Twos",
+          "https://www.twosapp.com/",
+          "一天一页，逐行追加",
+          "每天自动拥有一张清单，随时加一行。",
+          "12 月 30 日",
+          s("周三") +
+            line("09:26　读完第一章") +
+            line("15:08　▶　01:23") +
+            line("17:42　去湖边坐了会儿") +
+            small("＋　再记一件事"),
+          "追加一行　↵",
+          s("周三") +
+            line("09:26　读完第一章") +
+            line("15:08　▶　01:23") +
+            line("17:42　去湖边坐了会儿") +
+            box("18:16　明天带书来"),
+          "让日期充当页面标题。每一行可独立打开或编辑，照片和声音挂在行内。",
+          "需要区分新起一行和正文换行。",
+        ],
+        [
+          "Daylio",
+          "https://daylio.net/",
+          "点两下记下一刻",
+          "先点心情，再点活动，不打字也能完成。",
+          "现在的状态",
+          center(s("今天感觉如何？")) +
+            center(num("◡　◡")) +
+            center(m("很好") + " " + m("还好") + " " + m("低落")),
+          "选「还好」",
+          s("刚才在做什么？") + cells(["✓ 散步", "看书", "工作", "听歌"]),
+          "可以把场景或活动当成可选快捷记录，不要求写字。",
+          "额外的分类会妨碍快速收集。",
+        ],
+        [
+          "Drafts",
+          "https://docs.getdrafts.com/gettingstarted/",
+          "打开就是光标",
+          "直接写，写完再决定收进哪里。",
+          "未命名",
+          s("今天想到一件事…") + small("│") + "<br>" + box(key),
+          "完成，开始下一条",
+          small("已存入收件箱　✓") + s("│") + "<br><br>" + box(key),
+          "打开应用不必看到别人的提示或自己的历史。结束后清空编辑区。",
+          "手机浏览器的键盘唤起要实测；空白页不适合所有人。",
+        ],
+        [
+          "Apple Quick Note",
+          "https://support.apple.com/guide/iphone/use-quick-notes-iph5084c0387/27/ios/27",
+          "不离开正在看的文章",
+          "在其他应用中分享选文或链接，带着出处记一句。",
+          "正在阅读",
+          s("阅读与散步") +
+            box("「给自己留出一点没有安排的时间。」") +
+            small("已选择一段文字"),
+          "分享 → 快速记录",
+          small("来源 · 阅读与散步") +
+            box("给自己留出一点没有安排的时间。") +
+            s("我想从今天开始。"),
+          "链接、引文和自己的意见自动放在一起。",
+          "系统分享入口属于后续能力，首版可先粘贴。",
+        ],
+        [
+          "Wispr Flow",
+          "https://docs.wisprflow.ai/articles/6391241694-Use-Flow-hands-free",
+          "在光标处切换成说话",
+          "录音控制跟随键盘，表达过程中可以切换输入方式。",
+          "写记录",
+          s("今天散步时，│") + small("草稿") + box(key),
+          "切到语音　◉",
+          s("今天散步时，") +
+            box(wave + center("取消　　00:09　　完成")) +
+            small("录音将附在当前正文下"),
+          "保留草稿和光标，用录音取代键盘区域；结束后接着打字。",
+          "Wispr 输出转写。这里借用切换方式，保存原音。",
+        ],
+        [
+          "Tot",
+          "https://tot.rocks/",
+          "几个随时能写的页签",
+          "在一个窗口里切换有限几个文字空间。",
+          "随手页",
+          center("●　○　○　○　○　○　○") +
+            s("散步想法") +
+            line("少看一次手机。") +
+            line("带一本小书。"),
+          "切到下一页",
+          center("○　●　○　○　○　○　○") +
+            s("产品草稿") +
+            line("录音结束之后，怎么回来？"),
+          "把没写完的东西留在原处，不必为每次中断做保存决策。",
+          "长期归档时，页签与记录之间的关系需要说明。",
+        ],
+        [
+          "Just Press Record",
+          "https://www.openplanetsoftware.com/just-press-record/",
+          "整个首页只为录音",
+          "把开始录音变成最醒目的单一操作。",
+          "录音",
+          center(num("00:00") + mic + small("轻触开始")),
+          "开始录音",
+          center(num("00:14") + wave + small("正在录音")) +
+            box(center("■　结束并保存")),
+          "可以单独做一个快捷入口，让人不看屏幕也容易点中。",
+          "作为默认首页会弱化其他四种材料。",
+        ],
+        [
+          "Voiceliner",
+          "https://a9.io/voiceliner/",
+          "每句话是一小段",
+          "按住说，放开成段。像移动大纲一样整理音频。",
+          "声音大纲",
+          line("▶　00:09　一个想法") +
+            line("▶　00:06　原因") +
+            line("▶　00:11　下一步") +
+            small("按住录制，松开分段"),
+          "把第二段缩进",
+          line("▶　00:09　一个想法") +
+            box("└　▶　00:06　原因") +
+            line("▶　00:11　下一步"),
+          "一次散步可以留下多段短声音，最后归成一条记录。",
+          "长按不适合长时间录音。",
+        ],
+        [
+          "Noted",
+          "https://www.notedapp.io/",
+          "边录边打个点",
+          "笔记和声音时间点相连，点一下回到那一秒。",
+          "沿途想法",
+          center(num("06:24")) +
+            wave +
+            line("00:53　湖边") +
+            line("04:12　关于首页的想法"),
+          "点 04:12 回听",
+          center(num("04:12")) +
+            wave +
+            box("▶　关于首页的想法") +
+            small("从标记位置播放"),
+          "没有转写也可以快速找回长录音里的关键一段。",
+          "边走边录时，最好一键标记，名字稍后再补。",
+        ],
+        [
+          "WhatsApp",
+          "https://about.fb.com/news/2022/03/new-voice-message-features-on-whatsapp/",
+          "录完可以先试听",
+          "录制中可暂停、恢复并在发送前预览。",
+          "语音草稿",
+          wave + center(num("00:32")) + center("取消　　 Ⅱ　　 完成"),
+          "先暂停",
+          box("▶　试听刚才的片段" + wave) +
+            h("00:32", "草稿") +
+            center(m("继续说") + " " + m("保存")),
+          "保留「直接保存」，只有主动暂停后才展示更多动作。",
+          "每次强制预览都会增加操作。",
+        ],
+        [
+          "mymind",
+          "https://mymind.com/what",
+          "把材料铺开",
+          "每个片段变成一张卡，先凭视觉认出它。",
+          "我的材料",
+          cells([thumb, "如果只试一周…", "◉　01:23", "读书清单.pdf"]),
+          "打开照片",
+          photo + s("沿湖") + small("12 月 30 日 · 17:42"),
+          "用媒体本身做缩略图，文字、录音和照片都有各自的样子。",
+          "过度依赖视觉会让纯文字与语音不容易区分。",
+        ],
+        [
+          "Milanote",
+          "https://milanote.com/product/designers",
+          "把想法摆在一起",
+          "用空间位置和连线整理同一个项目里的材料。",
+          "散步项目",
+          '<div style="transform:rotate(-4deg);width:60%">' +
+            box("画面" + thumb) +
+            "</div>" +
+            center("↘") +
+            '<div style="align-self:end">' +
+            box("声音　▶ 01:23") +
+            "</div>",
+          "把片段并到一起",
+          box(thumb + "画面　＋　声音" + wave) + small("一组材料　·　保留原件"),
+          "适合在电脑上把若干片段整理成主题板。",
+          "手机上的自由拖拽和缩放成本较高。",
+        ],
+        [
+          "Otter",
+          "https://help.otter.ai/hc/en-us/articles/360048464113-Interact-with-your-transcript",
+          "一边录音，一边塞照片",
+          "录制期间可以插图、标重点或写评论。",
+          "记录中",
+          center(num("02:34")) +
+            wave +
+            center(m("重点") + " " + m("评论") + " " + m("照片")),
+          "把照片放在这一秒",
+          h("●　02:34", "录制继续") + photo + small("照片已附在这段录音中"),
+          "看到风景时加照片，回听时能再看到拍照瞬间。",
+          "网页切到相机可能打断录音，需要真机验证。",
+        ],
+        [
+          "1 Second Everyday",
+          "https://help.1se.co/en/articles/966670-what-is-1se",
+          "每天留下一帧",
+          "每天选一个片段，日后按顺序连成一段影像。",
+          "十二月",
+          gallery + small("本月 · 9 个片段"),
+          "连起来回放",
+          photo + wave + h("▶　12 月 3 日", "03 / 09"),
+          "把每一天的照片、正文或声音变成一页可翻的回忆。",
+          "不需要视频导出，首版也不要求每日完成。",
+        ],
+        [
+          "Day One",
+          "https://dayoneapp.com/guides/day-one-ios/journal-views-in-day-one-for-ios/",
+          "用日历找一天",
+          "同一份日记可以按列表、日历、媒体或地图浏览。",
+          "十二月",
+          cal + small("圆点代表当天有记录"),
+          "打开 30 日",
+          s("十二月三十日") +
+            line("09:26　读书摘记") +
+            line("15:08　语音　01:23") +
+            thumb,
+          "通过时间找到素材，适合记得日期却忘了关键词的情况。",
+          "首屏常驻日历会挤占记录空间。",
+        ],
+        [
+          "One Line a Day",
+          "https://apps.apple.com/us/app/one-line-a-day-5-year-diary/id6801914567",
+          "把历年今天放在一起",
+          "每天写一句，次年同日能读到以前写的那句话。",
+          "12 月 30 日",
+          s("今年的今天") +
+            box("一个人走到了桥的另一边。") +
+            small("只需留下一句话"),
+          "翻看同一天",
+          small("2026") +
+            s("走到了桥的另一边。") +
+            small("2025") +
+            s("第一次发现这座桥。"),
+          "把今天和曾经的自己放在一页，既能看也能续写。",
+          "刚注册时没有历史，可以改为上周同一天。",
+        ],
+        [
+          "flomo",
+          "https://help.flomoapp.com/how-to-use.html",
+          "偶遇过去的一条记录",
+          "日常记录之外提供每日回顾和随机漫步。",
+          "随便翻翻",
+          small("8 月 17 日") +
+            s("很想再有一段不被打断的时间。") +
+            small("135 天前"),
+          "换一条　↝",
+          small("11 月 9 日") +
+            s("原来十分钟也可以。") +
+            box("给今天的自己补一句…"),
+          "每次只翻出一条旧记录，可以从它继续写。",
+          "私人内容只在用户主动翻阅后出现。",
+        ],
+        [
+          "stoic.",
+          "https://help.getstoic.com/stoic-user-guide/mooMJC6qGFVeG62FpCwNAw/daily-journaling-flow/6f9eBdDY7m4AnbXtALLGtM",
+          "早晨写，晚上回来",
+          "一天中不同时间可以有不同的引导流程。",
+          "早晨　08:15",
+          s("今天想给自己留点什么？") + box("十分钟，什么也不做。"),
+          "晚上再打开",
+          small("早晨 · 十分钟，什么也不做。") +
+            s("那十分钟是怎么过的？") +
+            box("写下今天的片段…"),
+          "让用户早晨写下的话自然成为晚上回顾的开头。",
+          "不默认提醒或打卡，普通记录保持自由。",
+        ],
+      ];
+      let group = -1,
+        picks = [],
+        current = 0,
+        step = 0,
+        only = false;
+      const number = (i) => String(i + 1).padStart(2, "0");
+      function style(i) {
+        let [wash, pale, deep] = palette[Math.floor(i / 4)];
+        return "--wash:" + wash + ";--pale:" + pale + ";--deep:" + deep;
+      }
+      function mock(i, n = 0) {
+        let a = items[i];
+        return (
+          '<button class="preview" style="' +
+          style(i) +
+          '" aria-label="' +
+          (n ? "回到起点" : a[6]) +
+          '" onclick="' +
+          (d.open ? "step=1-step;paint()" : "openIt(" + i + ",1)") +
+          '"><small>' +
+          number(i) +
+          '</small><div class="phone"><div class="top"><i>≡</i>' +
+          a[4] +
+          '<i>···</i></div><div class="pane">' +
+          a[n ? 7 : 5] +
+          '</div><div class="foot">' +
+          (n ? "↺　回到起点" : a[6]) +
+          "</div></div></button>"
+        );
+      }
+      function visible() {
+        return items
+          .map((_, i) => i)
+          .filter((i) =>
+            only
+              ? picks.includes(i)
+              : group === -1 || Math.floor(i / 4) === group,
+          );
+      }
+      function filter(g) {
+        only = false;
+        group = g;
+        render();
+        window.scrollTo(0, 0);
+      }
+      function render() {
+        $("filters").innerHTML =
+          ["全部 24", ...labels]
+            .map(
+              (t, i) =>
+                '<button class="' +
+                (!only && group === i - 1 ? "active" : "") +
+                '" onclick="filter(' +
+                (i - 1) +
+                ')">' +
+                t +
+                "</button>",
+            )
+            .join("") + (only ? '<button class="active">已选</button>' : "");
+        $("cards").innerHTML = visible()
+          .map((i) => {
+            let a = items[i];
+            return (
+              '<article class="card">' +
+              mock(i) +
+              "<h2>" +
+              number(i) +
+              "　" +
+              a[2] +
+              "</h2><p>" +
+              a[3] +
+              '</p><div class="row"><a href="' +
+              a[1] +
+              '" target="_blank" rel="noopener noreferrer">' +
+              a[0] +
+              ' ↗</a><button class="next" onclick="openIt(' +
+              i +
+              ',0)">试一试</button>' +
+              pickBtn(i) +
+              "</div></article>"
+            );
+          })
+          .join("");
+        $("tray").innerHTML = picks.length
+          ? "<span>已选 " +
+            picks.map(number).join(" · ") +
+            '</span><button onclick="only=!only;group=-1;render();window.scrollTo(0,0)">' +
+            (only ? "返回全部" : "放在一起看") +
+            "</button>"
+          : "";
+      }
+      function pickBtn(i) {
+        let on = picks.includes(i);
+        return (
+          '<button aria-label="' +
+          (on ? "取消选择" : "选中") +
+          '" class="pick ' +
+          (on ? "chosen" : "") +
+          '" onclick="toggle(' +
+          i +
+          ')">' +
+          (on ? "✓" : "＋") +
+          "</button>"
+        );
+      }
+      function toggle(i) {
+        if (picks.includes(i)) picks = picks.filter((x) => i !== x);
+        else picks.push(i);
+        if (d.open) {
+          paint();
+          return;
+        }
+        if (!picks.length) only = false;
+        render();
+      }
+      function openIt(i, n) {
+        current = i;
+        step = n;
+        d.showModal();
+        paint();
+      }
+      function paint() {
+        let i = current,
+          a = items[i];
+        d.innerHTML =
+          '<div class="row"><small>' +
+          number(i) +
+          "　/　" +
+          labels[Math.floor(i / 4)] +
+          '</small><button class="round" onclick="d.close()">×</button></div><div class="panel">' +
+          mock(i, step) +
+          '<div class="side"><small>' +
+          a[0] +
+          "</small><h2>" +
+          a[2] +
+          "</h2><p>" +
+          a[3] +
+          '</p><a href="' +
+          a[1] +
+          '" target="_blank" rel="noopener noreferrer">看原产品资料 ↗</a>' +
+          (shots[i + 1]
+            ? '<a target="_blank" rel="noopener noreferrer" href="' +
+              shots[i + 1] +
+              '">　原图 ↗</a>'
+            : "") +
+          "<b>用在 Memory 里</b>" +
+          a[8] +
+          "<b>取舍</b>" +
+          a[9] +
+          '</div></div><div class="paging"><button class="ghost" onclick="turn(-1)">← 上一个</button><button class="primary" onclick="toggle(' +
+          i +
+          ')">' +
+          (picks.includes(i) ? "✓ 已选" : "＋ 想保留") +
+          '</button><button class="ghost" onclick="turn(1)">下一个 →</button></div>';
+      }
+      function turn(dir) {
+        let list = visible();
+        if (!list.length) {
+          d.close();
+          return;
+        }
+        current =
+          list[(list.indexOf(current) + dir + list.length) % list.length];
+        step = 0;
+        paint();
+        d.scrollTop = 0;
+      }
+      d.addEventListener("close", () => {
+        if (!picks.length) only = false;
+        render();
+      });
+      d.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") turn(1);
+        if (e.key === "ArrowLeft") turn(-1);
+      });
+      render();
+    </script>
+  </body>
+</html>
