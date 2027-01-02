@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+# Run over SSH. A new code replaces the previous unused one.
+case "${1:-pair}" in
+  pair|revoke) action=${1:-pair} ;;
+  *) echo 'Usage: pair [revoke]' >&2; exit 2 ;;
+esac
+exec sudo -n -H -u memory /usr/bin/curl -fsS --max-time 5 -X POST \
+  --unix-socket /run/memory/admin.sock "http://localhost/$action"
