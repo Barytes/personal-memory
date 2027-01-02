@@ -39,7 +39,7 @@ import './style.css'
 
 const hosted = location.pathname === '/memory/'
 const workspaceTitle = hosted ? '云端工作区' : '本地工作区'
-const fileUrl = (name: string) => './api/file?name=' + encodeURIComponent(name)
+const fileUrl = (name: string) => './api/file/' + encodeURIComponent(name)
 const isImage = (name: string) => /\.(png|webp|gif|jpe?g)$/i.test(name)
 const title = (name: string) => name.replace(/\.md$/i, '')
 const date = (time: number) =>
@@ -57,8 +57,8 @@ const greeting = () => {
   const h = new Date().getHours()
   return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好'
 }
-async function post(path: string, body: BodyInit = '') {
-  const res = await fetch('./api/' + path, { method: 'POST', headers: { 'x-home': '1' }, body })
+async function post(path: string, body: BodyInit = '', signal?: AbortSignal) {
+  const res = await fetch('./api/' + path, { method: 'POST', headers: { 'x-home': '1' }, body, signal })
   const data = await res.json()
   if (!res.ok) throw Error(data.error || '请求失败')
   return data
@@ -223,7 +223,7 @@ function Reader({ name, close, quote }: { name: string; close: () => void; quote
             <button
               className="danger"
               onClick={() =>
-                post('delete?name=' + encodeURIComponent(name))
+                post('delete/' + encodeURIComponent(name))
                   .then(close)
                   .catch((e) => setError(e.message))
               }
@@ -271,8 +271,7 @@ function Library({
     }
     const controller = new AbortController()
     const timer = setTimeout(() => {
-      fetch('./api/search?q=' + encodeURIComponent(q), { signal: controller.signal })
-        .then((r) => r.json())
+      post('search', q, controller.signal)
         .then((data) => {
           if (Array.isArray(data)) setResults(data)
         })
@@ -441,7 +440,7 @@ function App() {
   }
   const store = async (f: File) => {
     if (f.size > 8388608) throw Error('单个文件请控制在 8 MB 以内')
-    const { name } = await post('upload?name=' + encodeURIComponent(f.name), f)
+    const { name } = await post('upload/' + encodeURIComponent(f.name), f)
     await refresh()
     return name as string
   }

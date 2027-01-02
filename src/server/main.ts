@@ -128,8 +128,8 @@ function handler(local: boolean) {
         'Content-Security-Policy',
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'",
       )
-      const { pathname, searchParams } = new URL(req.url || '/', origin)
-      const name = searchParams.get('name') || ''
+      const url = new URL(req.url || '/', origin)
+      let pathname = url.pathname
       if (req.method === 'GET' && !pathname.startsWith('/api/')) {
         if (!/^\/(?:assets\/[\w.-]+|icon.svg|manifest.webmanifest)?$/.test(pathname)) return json({}, 404)
         const file = join(appDir, 'dist', pathname === '/' ? 'index.html' : pathname)
@@ -150,6 +150,17 @@ function handler(local: boolean) {
         : pairing.authenticate(host, req.headers.cookie, pathname === '/api/state')
       if (!local && !device) return json({ error: '请先配对设备' }, 401)
       if (device?.cookie) res.setHeader('Set-Cookie', device.cookie)
+      // The shared HTTPS host rejects query strings. Keep older LAN clients working.
+      let name = url.searchParams.get('name') || ''
+      const resource = /^(\/api\/(?:file|upload|delete))\/([^/]+)$/.exec(pathname)
+      if (resource) {
+        pathname = resource[1]
+        try {
+          name = decodeURIComponent(resource[2])
+        } catch {
+          throw new BadInput('无效的文件名')
+        }
+      }
       if (!post) {
         switch (pathname) {
           case '/api/state':
@@ -163,7 +174,7 @@ function handler(local: boolean) {
               step: chat.step,
             })
           case '/api/search':
-            return json(home.list(searchParams.get('q') || ''))
+            return json(home.list(url.searchParams.get('q') || ''))
           case '/api/events':
             res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' })
             res.write('data: connected\n\n')
@@ -189,6 +200,7 @@ function handler(local: boolean) {
           }
         }
       } else {
+        if (pathname === '/api/search') return json(home.list((await buffer(req, 8192)).toString()))
         if (local && pathname === '/api/pair') return json(await offer())
         if (local && pathname === '/api/unpair') {
           pairing.revoke()
