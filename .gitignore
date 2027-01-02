@@ -1,13 +1,22 @@
 .DS_Store
 .venv/
 __pycache__/
+node_modules/
+
+# 本机配置和凭证
 .env
 .env.*
 !.env.example
-data/
+/.memory/
+
+# 个人工作空间、原始资料和本地索引
+/home/
+/contexts/
+/data/
+/private/
+/rules/USER.md
+/docs/interview-*.md
 *.jsonl
 *.db
+*.db-*
 *.sqlite*
-/docs/interview-dr-huang.md
-
-node_modules/
