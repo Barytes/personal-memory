@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import QRCode from 'qrcode'
 import { BadInput } from './home.ts'
-import type { Pair } from '../types.ts'
+import type { Pair, PairedDevice } from '../types.ts'
 
 export function privateAddress() {
   return Object.entries(networkInterfaces())
@@ -74,6 +74,32 @@ export function certificate(ip: string, dataDir: string) {
 const token = () => randomBytes(32).toString('base64url')
 const digest = (id: string) => createHash('sha256').update(id).digest('hex')
 const lifetime = 180 * 86400
+// Store only an approximate display name, never the raw User-Agent.
+function browserLabel(ua: string, tablet = false) {
+  const os = /iPhone/.test(ua)
+    ? 'iPhone'
+    : tablet || /iPad|Macintosh.*Mobile/.test(ua)
+      ? 'iPad'
+      : /Android/.test(ua)
+        ? 'Android'
+        : /Macintosh/.test(ua)
+          ? 'Mac'
+          : /Windows/.test(ua)
+            ? 'Windows'
+            : /Linux/.test(ua)
+              ? 'Linux'
+              : '设备'
+  const browser = /Edg(e|A|iOS)?\//.test(ua)
+    ? 'Edge'
+    : /Firefox|FxiOS/.test(ua)
+      ? 'Firefox'
+      : /Chrome|CriOS/.test(ua)
+        ? 'Chrome'
+        : /Safari/.test(ua)
+          ? 'Safari'
+          : '浏览器'
+  return os + ' · ' + browser
+}
 export const deviceCookie = (id: string, path = '/') =>
   `${path === '/' ? '__Host-home' : '__Secure-memory'}=${id}; Path=${path}; Secure; HttpOnly; SameSite=Strict; Max-Age=${lifetime}`
 
@@ -84,6 +110,7 @@ export class Pairing {
   private pin = ''
   private expires = 0
   private attempts = 0
+  private issuer?: string
   private path: string
   constructor(db: DatabaseSync, path = '/') {
     this.db = db
@@ -92,13 +119,21 @@ export class Pairing {
       'CREATE TABLE IF NOT EXISTS paired_devices (digest TEXT PRIMARY KEY, host TEXT NOT NULL, expires INTEGER NOT NULL)',
     )
     db.prepare('DELETE FROM paired_devices WHERE expires <= ?').run(Date.now())
+    if (path !== '/') {
+      db.exec(`CREATE TABLE IF NOT EXISTS device_info (
+        digest TEXT PRIMARY KEY REFERENCES paired_devices(digest) ON DELETE CASCADE,
+        id TEXT UNIQUE NOT NULL DEFAULT (lower(hex(randomblob(16)))), label TEXT, lastSeen INTEGER
+      );
+      INSERT OR IGNORE INTO device_info(digest) SELECT digest FROM paired_devices`)
+    }
   }
   hasDevices(host: string) {
     return !!this.db
       .prepare('SELECT 1 FROM paired_devices WHERE host=? AND expires>? LIMIT 1')
       .get(host, Date.now())
   }
-  issuePin(url: string) {
+  issuePin(url: string, issuer?: string) {
+    this.issuer = issuer
     this.host = new URL(url).host
     this.link = token()
     this.pin = randomInt(100000, 1000000).toString()
@@ -106,8 +141,8 @@ export class Pairing {
     this.attempts = 0
     return this.pin
   }
-  async offer(url: string): Promise<Pair> {
-    const pin = this.issuePin(url)
+  async offer(url: string, issuer?: string): Promise<Pair> {
+    const pin = this.issuePin(url, issuer)
     const expires = this.expires
     const target = new URL(url)
     target.hash = this.link
@@ -118,18 +153,54 @@ export class Pairing {
     })
     return { url, qr, pin, expires }
   }
-  exchange(value: string) {
+  exchange(value: string, ua?: string) {
     if (Date.now() >= this.expires || ++this.attempts > 5 || (value !== this.link && value !== this.pin))
       throw new BadInput('配对码不正确或已过期，请重新生成')
     this.expires = 0
-    return this.trust(this.host)
+    return this.trust(this.host, ua)
   }
-  trust(host: string) {
+  trust(host: string, ua = '') {
     const id = token()
-    this.db
-      .prepare('INSERT INTO paired_devices VALUES (?,?,?)')
-      .run(digest(id), host, Date.now() + lifetime * 1000)
+    const hash = digest(id)
+    this.db.prepare('INSERT INTO paired_devices VALUES (?,?,?)').run(hash, host, Date.now() + lifetime * 1000)
+    if (this.path !== '/')
+      this.db
+        .prepare('INSERT INTO device_info(digest,label,lastSeen) VALUES(?,?,?)')
+        .run(hash, browserLabel(ua), Date.now())
     return id
+  }
+  devices(host: string, current: string, ua = '', tablet = false): PairedDevice[] {
+    const now = Date.now()
+    const label = browserLabel(ua, tablet)
+    this.db
+      .prepare(
+        `UPDATE device_info SET label=?, lastSeen=? WHERE digest=?
+      AND (lastSeen IS NULL OR lastSeen < ? OR label<>?)`,
+      )
+      .run(label, now, current, now - 60000, label)
+    return this.db
+      .prepare(
+        `SELECT id,label,lastSeen,digest=? AS active FROM paired_devices
+      JOIN device_info USING(digest) WHERE host=? AND expires>? ORDER BY active DESC,lastSeen DESC`,
+      )
+      .all(current, host, now)
+      .map((row) => ({
+        id: String(row.id),
+        label: String(row.label || '此前配对的浏览器'),
+        lastSeen: row.lastSeen === null ? null : Number(row.lastSeen),
+        current: !!row.active,
+      }))
+  }
+  disconnect(host: string, current: string, id: string) {
+    const row = this.db
+      .prepare(
+        `DELETE FROM paired_devices WHERE host=? AND digest<>?
+      AND digest=(SELECT digest FROM device_info WHERE id=?) RETURNING digest`,
+      )
+      .get(host, current, id)
+    if (!row) throw new BadInput('无法断开此浏览器，请刷新后再试')
+    if (this.issuer === row.digest) this.expires = 0
+    return String(row.digest)
   }
   authenticate(host: string, cookie = '', renew = false) {
     const key = this.path === '/' ? '__Host-home=' : '__Secure-memory='

@@ -15,5 +15,11 @@ export type State = {
   step: string
   local: boolean
   hasPasskey?: boolean
+  access?: {
+    devices: PairedDevice[]
+    passkeyCreatedAt: number | null
+    recoveryRemaining: number
+  }
 }
+export type PairedDevice = { id: string; label: string; lastSeen: number | null; current: boolean }
 export type Pair = { url: string; qr: string; pin: string; expires: number }

@@ -74,6 +74,7 @@ test('only trusted devices may pair others and enroll the owner passkey', async 
     })
   for (const path of ['/api/state', '/api/events', '/api/file', '/api/search'])
     assert.equal((await call(path)).status, 401)
+  assert.deepEqual(JSON.parse((await call('/api/state')).body), { error: '请先配对设备', hasPasskey: false })
   for (const path of [
     '/api/pair',
     '/api/send',
@@ -81,9 +82,15 @@ test('only trusted devices may pair others and enroll the owner passkey', async 
     '/pair',
     '/api/passkey/register/options',
     '/api/passkey/register/verify',
+    '/api/passkey/recovery/options',
+    '/api/passkey/recovery/verify',
+    '/api/disconnect',
   ])
     assert.equal((await call(path, '')).status, 401)
   assert.equal((await call('/api/passkey/login/verify', '{}')).status, 400)
+  assert.equal((await call('/api/passkey/login/options', '')).status, 400)
+  assert.equal((await call('/api/recover', 'wrong')).status, 400)
+  assert.equal((await call('/api/recover', 'wrong', '', false, 'https://other.example.org')).status, 403)
   const pin = (await call('/pair', '', '', true)).body.trim()
   assert.match(pin, /^\d{6}$/)
   assert.equal((await call('/api/link', pin, '', false, 'https://other.example.org')).status, 403)
@@ -95,6 +102,7 @@ test('only trusted devices may pair others and enroll the owner passkey', async 
   const state = await call('/api/state', undefined, cookie)
   assert.equal(state.status, 200)
   assert.equal(JSON.parse(state.body).local, false)
+  assert.equal(JSON.parse(state.body).access.recoveryRemaining, 0)
   assert.equal((await call('/api/pair', '', cookie, false, 'https://other.example.org')).status, 403)
   const offer = JSON.parse((await call('/api/pair', '', cookie)).body)
   assert.equal(offer.url, origin + '/memory/')
@@ -112,9 +120,8 @@ test('only trusted devices may pair others and enroll the owner passkey', async 
   assert.equal(JSON.parse(enrollment.body).authenticatorSelection.userVerification, 'required')
   const challenge = enrollment.setCookie!.split(';')[0]
   assert.equal((await call('/api/passkey/register/verify', '{}', other + '; ' + challenge)).status, 400)
-  const login = await call('/api/passkey/login/options', '')
-  assert.equal(JSON.parse(login.body).userVerification, 'required')
-  assert.equal((await call('/api/passkey/login/verify', '{}', login.setCookie!.split(';')[0])).status, 400)
+  assert.equal((await call('/api/passkey/recovery/options', '', cookie)).status, 400)
+  assert.equal((await call('/api/passkey/recovery/verify', '{}', cookie)).status, 400)
   assert.equal((await call('/api/state')).status, 401)
   const file = encodeURIComponent('周六 笔记.md')
   assert.equal((await call('/api/upload/' + file, '海边散步', cookie)).status, 200)
@@ -123,6 +130,16 @@ test('only trusted devices may pair others and enroll the owner passkey', async 
   assert.equal((await call('/api/file/..%2Fprivate', undefined, cookie)).status, 400)
   assert.equal((await call('/api/delete/' + file, '', cookie)).status, 200)
   assert.equal(JSON.parse((await call('/api/search', '海边', cookie)).body).length, 0)
+  const devices = JSON.parse((await call('/api/state', undefined, cookie)).body).access.devices
+  assert.equal(devices.length, 2)
+  assert.equal(devices[0].current, true)
+  assert.equal(devices[1].current, false)
+  assert.equal((await call('/api/disconnect', devices[0].id, cookie)).status, 400)
+  const pending = JSON.parse((await call('/api/pair', '', other)).body)
+  assert.equal((await call('/api/disconnect', devices[1].id, cookie)).status, 200)
+  assert.equal((await call('/api/link', pending.pin)).status, 400)
+  assert.equal((await call('/api/state', undefined, other)).status, 401)
+  assert.equal((await call('/api/state', undefined, cookie)).status, 200)
   assert.equal((await call('/revoke', '', '', true)).status, 200)
   assert.equal((await call('/api/state', undefined, cookie)).status, 401)
   assert.equal((await call('/api/state', undefined, other)).status, 401)

@@ -88,6 +88,8 @@ try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--no-proxy-server'] })
   const phone = {
     viewport: { width: 375, height: 812 },
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
     isMobile: true,
     hasTouch: true,
     ignoreHTTPSErrors: true,
@@ -111,29 +113,113 @@ try {
   const screenshot = async (name) => {
     if (process.env.SCREEN_DIR) await page.screenshot({ path: join(process.env.SCREEN_DIR, name + '.png') })
   }
+  const checkNarrowScreen = async () => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    assert(
+      await page.evaluate(() =>
+        [document.documentElement, ...document.querySelectorAll('dialog, .recovery-codes')].every(
+          (el) => el.scrollWidth <= el.clientWidth,
+        ),
+      ),
+    )
+    await page.setViewportSize(phone.viewport)
+  }
   await page.goto(base)
   await page.getByLabel('配对码').waitFor()
-  await screenshot('gate')
+  assert.equal(await button(page, '使用通行密钥登录').count(), 0)
+  assert.equal(await button(page, '使用恢复码').count(), 0)
+  await screenshot('pair-login')
   await page.getByLabel('配对码').fill(admin('pair'))
   await button(page, '连接').click()
+  await button(page, '稍后设置').waitFor()
+  await checkNarrowScreen()
+  await screenshot('onboarding')
+  await button(page, '稍后设置').click()
+  await page.reload()
   await button(page, '连接设备').click()
-  await screenshot('devices')
+  assert.equal(await button(page, '稍后设置').count(), 0)
   await button(page, '生成配对码').click()
   const pin = await page.locator('.pairinfo b').innerText()
   assert.equal(await page.locator('.pairinfo strong').innerText(), base)
   assert(await page.locator('.qr').evaluate((img) => img.naturalWidth > 0))
-  const second = await browser.newPage(phone)
+  const second = await browser.newPage({
+    ...phone,
+    userAgent:
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15',
+  })
   second.setDefaultTimeout(7000)
+  const tablet = await second.context().newCDPSession(second)
+  await tablet.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
   await second.goto(base)
+  assert.equal(await second.evaluate(() => navigator.maxTouchPoints), 5)
   await second.getByLabel('配对码').fill(pin)
   await button(second, '连接').click()
   await second.getByText('Codex 已连接').waitFor()
+  await button(second, '稍后设置').click()
   console.log('Paired a second browser without SSH')
+  await button(page, '关闭').click()
+  await button(page, '连接设备').click()
   await button(page, '创建通行密钥').click()
   await page.getByText(/通行密钥已设置/).waitFor()
   console.log('Passkey registered with user verification')
+  await button(page, '生成恢复码').click()
+  await button(page, '验证并生成恢复码').click()
+  await page.locator('.recovery-codes').waitFor()
+  const first = await page.locator('.recovery-codes code').allTextContents()
+  assert.equal(first.length, 8)
+  await checkNarrowScreen()
+  await button(page, '我已保存').click()
+  await button(page, '连接设备').click()
+  await page.getByText(/剩余 8 条/).waitFor()
+  await page.getByText(/创建于/).waitFor()
+  await page.getByText('iPhone · Safari').waitFor()
+  await page.getByText('iPad · Safari').waitFor()
+  await checkNarrowScreen()
+  await screenshot('access')
+  await button(page, '重新生成恢复码').click()
+  await page.getByText(/立即失效/).waitFor()
+  await button(page, '验证并生成恢复码').click()
+  await page.locator('.recovery-codes').waitFor()
+  const codes = await page.locator('.recovery-codes code').allTextContents()
+  assert.equal(codes.length, 8)
+  await button(page, '我已保存').click()
+  assert.equal(await page.locator('.recovery-codes').count(), 0)
+  await button(page, '连接设备').click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await button(page, '断开').click()
+  await button(second, '使用通行密钥登录').waitFor()
+  assert.equal(await second.evaluate(() => fetch('./api/state').then((r) => r.status)), 401)
+  await page.getByText(/已连接的浏览器 · 1/).waitFor()
+  await button(page, '关闭').click()
+  console.log('Disconnected only the selected browser, including its event stream')
+  await button(second, '使用恢复码').click()
+  await second.getByLabel('恢复码').fill(first[0])
+  await button(second, '恢复登录').click()
+  await second.getByText(/恢复码无效/).waitFor()
+  await second.getByLabel('恢复码').fill(codes[0])
+  await button(second, '恢复登录').click()
+  await second.getByText('Codex 已连接').waitFor()
+  const saved = await second.evaluate(() => fetch('./api/state').then((r) => r.json()))
+  assert.equal(saved.access.recoveryRemaining, 7)
+  assert(!codes.some((code) => JSON.stringify(saved).includes(code)))
+  assert.equal(
+    await second.evaluate(
+      (code) =>
+        fetch('./api/recover', { method: 'POST', headers: { 'x-home': '1' }, body: code }).then(
+          (r) => r.status,
+        ),
+      codes[0],
+    ),
+    400,
+  )
+  console.log('Generated and replaced recovery codes, recovered once and rejected reuse')
   await device.clearCookies()
   await page.reload()
+  await button(page, '使用通行密钥登录').waitFor()
+  await screenshot('passkey-login')
+  await button(page, '使用配对码').click()
+  await page.getByLabel('配对码').waitFor()
+  await button(page, '使用通行密钥登录').click()
   await button(page, '使用通行密钥登录').click()
   await page.getByText('Codex 已连接').waitFor()
   console.log('Signed in with a discoverable passkey after clearing cookies')
@@ -146,8 +232,17 @@ try {
   admin('revoke')
   await second.getByLabel('配对码').waitFor()
   await page.getByLabel('配对码').waitFor()
-  await button(page, '使用通行密钥登录').click()
-  await page.getByText(/未能验证通行密钥/).waitFor()
+  assert.equal(await button(page, '使用通行密钥登录').count(), 0)
+  assert.equal(
+    await page.evaluate(
+      (code) =>
+        fetch('./api/recover', { method: 'POST', headers: { 'x-home': '1' }, body: code }).then(
+          (r) => r.status,
+        ),
+      codes[1],
+    ),
+    400,
+  )
   assert.equal(await page.evaluate(() => fetch('./api/state').then((r) => r.status)), 401)
   console.log('Revocation invalidated both devices and the passkey')
 } finally {

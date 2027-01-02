@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
+import { hosted, Login, Connections } from './Access'
+import { Modal, post } from './shared'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -13,7 +14,6 @@ import {
   Plus,
   PanelLeft,
   Smartphone,
-  KeyRound,
   RefreshCcw,
   LibraryBig,
   X,
@@ -35,11 +35,10 @@ import {
   Quote,
   ShieldCheck,
 } from 'lucide-react'
-import type { State, Pair, RecordInfo } from '../types.ts'
+import type { State, RecordInfo } from '../types.ts'
 import { Landscape } from './Landscape'
 import './style.css'
 
-const hosted = location.pathname === '/memory/'
 const workspaceTitle = hosted ? '云端工作区' : '本地工作区'
 const fileUrl = (name: string) => './api/file/' + encodeURIComponent(name)
 const isImage = (name: string) => /\.(png|webp|gif|jpe?g)$/i.test(name)
@@ -59,171 +58,6 @@ const greeting = () => {
   const h = new Date().getHours()
   return h < 5 ? '夜深了' : h < 11 ? '早上好' : h < 14 ? '中午好' : h < 18 ? '下午好' : '晚上好'
 }
-async function post(path: string, body: BodyInit = '', signal?: AbortSignal) {
-  const res = await fetch('./api/' + path, { method: 'POST', headers: { 'x-home': '1' }, body, signal })
-  const data = await res.json()
-  if (!res.ok) throw Error(data.error || '请求失败')
-  return data
-}
-
-function Modal({ label, children, close }: { label: string; children: ReactNode; close: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = ref.current!
-    el.showModal()
-    return () => el.close()
-  }, [])
-  return (
-    <dialog
-      ref={ref}
-      onCancel={close}
-      aria-label={label}
-      onClick={(e) => {
-        if (e.target === ref.current) close()
-      }}
-    >
-      <section className="modal">
-        <header>
-          <b>{label}</b>
-          <button aria-label="关闭" className="icon" onClick={close}>
-            <X />
-          </button>
-        </header>
-        {children}
-      </section>
-    </dialog>
-  )
-}
-
-function PasskeyButton({ register = false, done }: { register?: boolean; done: () => void }) {
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  if (!browserSupportsWebAuthn()) return null
-  async function verify() {
-    setPending(true)
-    setError('')
-    const path = register ? 'passkey/register/' : 'passkey/login/'
-    try {
-      const optionsJSON = await post(path + 'options')
-      const result = register
-        ? await startRegistration({ optionsJSON })
-        : await startAuthentication({ optionsJSON })
-      await post(path + 'verify', JSON.stringify(result))
-      done()
-    } catch {
-      setError(register ? '未能创建通行密钥，请重试。' : '未能验证通行密钥，也可以使用配对码连接。')
-    } finally {
-      setPending(false)
-    }
-  }
-  return (
-    <>
-      <button className="secondary passkey" type="button" disabled={pending} onClick={verify}>
-        <KeyRound />
-        {pending ? '等待确认…' : register ? '创建通行密钥' : '使用通行密钥登录'}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </>
-  )
-}
-
-function PairPhone({
-  close,
-  hasPasskey,
-  refresh,
-}: {
-  close: () => void
-  hasPasskey?: boolean
-  refresh: () => void
-}) {
-  const [pair, setPair] = useState<Pair>()
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
-  const load = () => {
-    setError('')
-    setPair(undefined)
-    setLoading(true)
-    post('pair')
-      .then(setPair)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
-  }
-  useEffect(() => {
-    if (!hosted) load()
-  }, [])
-  useEffect(() => {
-    if (!pair) return
-    const timer = setTimeout(
-      () => {
-        setPair(undefined)
-        setError('配对码已过期，请重新生成。')
-      },
-      Math.max(0, pair.expires - Date.now()),
-    )
-    return () => clearTimeout(timer)
-  }, [pair])
-  return (
-    <Modal label={hosted ? '连接设备' : '连接手机'} close={close}>
-      <p>
-        {hosted
-          ? '用新设备扫码，或在登录页输入六位配对码。5 分钟内有效，限用一次。请只连接自己的设备。'
-          : '在同一可信 Wi-Fi 下扫码。首次配对后，用同一浏览器打开下方地址即可。二维码和配对码 5 分钟内有效，限用一次。'}
-      </p>
-      {pair ? (
-        <>
-          <img className="qr" alt="配对二维码" src={pair.qr} />
-          <div className="pairinfo">
-            {hosted ? '在新设备上打开' : '也可以在手机浏览器输入'}
-            <br />
-            <strong>{pair.url}</strong>
-            <br />
-            配对码 <b>{pair.pin}</b>
-          </div>
-        </>
-      ) : (
-        error && <p role="alert">{error}</p>
-      )}
-      {!hosted && (
-        <p className="hint">
-          请核对自签名证书对应的地址。配对后可查看个人记忆、使用 Codex。浏览器会记住配对，连续 180
-          天未使用或断开所有手机后需重新配对。
-        </p>
-      )}
-      <div className="actions">
-        {!hosted && (
-          <button
-            className="danger"
-            onClick={() =>
-              post('unpair')
-                .then(close)
-                .catch((e) => setError(e.message))
-            }
-          >
-            断开所有手机
-          </button>
-        )}
-        <button className={hosted ? 'primary generate' : 'primary'} disabled={loading} onClick={load}>
-          {loading ? '生成中…' : pair ? '重新生成' : '生成配对码'}
-        </button>
-      </div>
-      {hosted && (
-        <div className="passkey-area">
-          {hasPasskey ? (
-            <p>
-              <Check /> 通行密钥已设置，可在已同步密钥的设备上直接登录。
-            </p>
-          ) : (
-            <>
-              <p>身边没有其他设备时，可用通行密钥登录。建议将它保存在可跨设备同步的密码管理器中。</p>
-              <PasskeyButton register done={refresh} />
-            </>
-          )}
-        </div>
-      )}
-    </Modal>
-  )
-}
-
 function Note({ save, close }: { save: (file: File) => Promise<void>; close: () => void }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -406,10 +240,10 @@ function App() {
   const [state, setState] = useState<State>()
   const [offline, setOffline] = useState(false)
   const [needsPair, setNeedsPair] = useState(false)
-  const [pin, setPin] = useState('')
+  const [canLogin, setCanLogin] = useState(false)
   const [library, setLibrary] = useState(false)
   const [panel, setPanel] = useState(innerWidth > 760)
-  const [modal, setModal] = useState<'phone' | 'note' | 'info' | null>(null)
+  const [modal, setModal] = useState<'phone' | 'setup' | 'note' | 'info' | null>(null)
   const [file, setFile] = useState('')
   const [files, setFiles] = useState<string[]>([])
   const [input, setInput] = useState('')
@@ -422,13 +256,23 @@ function App() {
   const stick = useRef(true)
   const sequence = useRef(0)
   const showError = (e: unknown) => notify((e as Error).message || '连接失败')
-  async function refresh(initialKey?: string) {
+  async function refresh(initialKey?: string, paired = false) {
     const n = ++sequence.current
     try {
-      const r = await fetch('./api/state')
+      // iPad Safari in desktop mode can advertise the same user agent as macOS.
+      const tablet = hosted && /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1
+      const r = await fetch('./api/state', tablet ? { headers: { 'x-home-ipad': '1' } } : {})
       if (r.status === 401) {
-        if (initialKey) return void link(initialKey)
+        const gate = await r.json()
+        if (n !== sequence.current) return
+        setCanLogin(gate.hasPasskey === true)
+        setOffline(false)
         setState(undefined)
+        setFiles([])
+        setInput('')
+        setFile('')
+        setModal(null)
+        if (initialKey) return void link(initialKey)
         setNeedsPair(true)
         return
       }
@@ -436,17 +280,18 @@ function App() {
       const data = await r.json()
       if (n !== sequence.current) return
       setState(data)
+      if (paired && hosted && !data.hasPasskey) setModal('setup')
       setOffline(false)
       setNeedsPair(false)
     } catch {
       setOffline(true)
     }
   }
-  const link = async (code: string) => {
+  const link = async (code: string, recovery = false) => {
     try {
-      await post('link', code)
+      await post(recovery ? 'recover' : 'link', code)
       notify('')
-      await refresh()
+      await refresh(undefined, !recovery)
     } catch (e) {
       showError(e)
       setNeedsPair(true)
@@ -457,7 +302,14 @@ function App() {
     void refresh(pairKey)
   }, [])
   useEffect(() => {
-    if (!state) return
+    if (!state) {
+      if (!needsPair || !hosted) return
+      const onReturn = () => {
+        if (!document.hidden) void refresh()
+      }
+      document.addEventListener('visibilitychange', onReturn)
+      return () => document.removeEventListener('visibilitychange', onReturn)
+    }
     const events = new EventSource('./api/events')
     events.onmessage = () => void refresh()
     events.addEventListener('partial', (event) => {
@@ -468,8 +320,8 @@ function App() {
       events.close()
       sequence.current++
       setState(undefined)
-      setNeedsPair(true)
-      setPin('')
+      setNeedsPair(!hosted)
+      if (hosted) void refresh()
       setFiles([])
       setInput('')
       setFile('')
@@ -486,7 +338,7 @@ function App() {
       events.close()
       document.removeEventListener('visibilitychange', focus)
     }
-  }, [!!state])
+  }, [!!state, needsPair])
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => notify(''), 4500)
@@ -561,29 +413,11 @@ function App() {
     return (
       <div className="gate">
         <img src="./icon.svg" width="50" />
-        <h2>{needsPair ? '连接到 Home' : offline ? 'Home 暂时离线' : '正在打开 Home…'}</h2>
+        <h2>
+          {needsPair ? (canLogin ? '欢迎回来' : '连接到 Home') : offline ? 'Home 暂时离线' : '正在打开 Home…'}
+        </h2>
         {needsPair ? (
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void link(pin)
-            }}
-          >
-            {hosted && <PasskeyButton done={() => void refresh()} />}
-            <p>{hosted ? '或在已登录设备上点「连接设备」' : '输入 Mac「连接手机」里显示的六位配对码'}</p>
-            <input
-              aria-label="配对码"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="六位配对码"
-              value={pin}
-              maxLength={6}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-            />
-            <button className="primary" disabled={pin.length !== 6}>
-              连接
-            </button>
-          </form>
+          <Login canLogin={canLogin} link={link} refresh={() => void refresh()} />
         ) : offline ? (
           <button onClick={() => void refresh()}>重新连接</button>
         ) : null}
@@ -914,10 +748,12 @@ function App() {
           e.target.value = ''
         }}
       />
-      {modal === 'phone' && (
-        <PairPhone
+      {(modal === 'phone' || modal === 'setup') && (
+        <Connections
+          setup={modal === 'setup'}
           close={() => setModal(null)}
-          hasPasskey={state.hasPasskey}
+          access={state.access}
+          hasPasskey={!!state.hasPasskey}
           refresh={() => void refresh()}
         />
       )}

@@ -790,7 +790,7 @@ dialog::backdrop {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 24vh 20px 0;
+  padding: clamp(32px, 17dvh, 200px) 20px 28px;
   text-align: center;
   gap: 13px;
 }
@@ -806,7 +806,7 @@ dialog::backdrop {
 .gate .primary {
   width: 100%;
 }
-.gate .primary {
+.gate input + .primary {
   margin-top: 14px;
 }
 .toast {
@@ -984,22 +984,124 @@ dialog::backdrop {
   font-size: 15px;
   letter-spacing: 1px;
 }
-.passkey {
-  width: 100%;
-  border: 1px solid var(--line);
+.login-options,
+.login-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.login-options {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.login-options button,
+.access-help summary,
+.later {
   color: var(--green);
+  font-size: 14px;
+}
+.login-options button,
+.login-row button,
+.later {
   min-height: 44px;
 }
-.passkey-area {
+.later {
+  width: 100%;
+  margin-top: 8px;
+}
+.access-help {
+  margin: 16px 0 4px;
+  font-size: 14px;
+}
+.access-help summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: #616a60;
+}
+.gate .hint {
+  font-size: 13px;
+}
+.gate form .recovery-input {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+.gate form > p:first-child {
+  margin: 0 0 16px;
+}
+.gate input:focus {
+  border-color: var(--green);
+}
+.gate [role='alert'],
+.modal [role='alert'] {
+  color: #a55233;
+}
+.access-section {
   border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
 }
-.passkey-area p {
-  margin-bottom: 12px;
+.access-section b {
+  font-size: 14px;
+  font-weight: 600;
 }
-.passkey-area svg {
+.access-section svg {
+  color: var(--green);
   vertical-align: middle;
+}
+.access-section small {
+  display: block;
+  margin-top: 3px;
+}
+.access-section .hint {
+  font-size: 13px;
+  margin: 6px 0 10px;
+}
+.access-button {
+  color: var(--green);
+  border: 1px solid var(--line);
+  min-height: 44px;
+}
+.access-section .access-button,
+.modal > .access-button {
+  width: 100%;
+}
+.login-row {
+  gap: 9px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.login-row div {
+  flex: 1;
+  min-width: 0;
+}
+.login-row small {
+  line-height: 1.4;
+  font-size: 11px;
+}
+.login-row span {
+  color: var(--green);
+}
+.login-row button {
+  min-width: 44px;
+}
+.recovery-codes {
+  padding: 12px 4px;
+  background: #f3f6f0;
+  border-radius: 12px;
+  font-size: clamp(11px, 3.8vw, 15px);
+  user-select: all;
+  -webkit-user-select: all;
+  text-align: center;
+}
+.recovery-codes code {
+  display: block;
+  line-height: 2;
+}
+@media (max-width: 370px) {
+  .modal {
+    padding: 18px;
+  }
 }
 .pairinfo strong {
   overflow-wrap: anywhere;

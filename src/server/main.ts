@@ -5,7 +5,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Home, BadInput, maxFile, picture, plain } from './home.ts'
 import { MainChat } from './codex.ts'
-import { Passkeys } from './passkeys.ts'
+import { Passkeys, type Purpose } from './passkeys.ts'
+import { RecoveryCodes } from './recovery.ts'
 import { privateAddress, Pairing, certificate, deviceCookie } from './pairing.ts'
 
 process.umask(0o077)
@@ -25,7 +26,8 @@ const home = new Home(join(workspace, 'home'), dataDir)
 const port = Number(process.env.HOME_PORT || 4317)
 const pairing = new Pairing(home.db, hosted?.pathname)
 const passkeys = hosted && new Passkeys(home.db, hosted)
-const views = new Map<ServerResponse, number>()
+const recovery = hosted && new RecoveryCodes(home.db)
+const views = new Map<ServerResponse, { expires: number; hash?: string }>()
 let push: NodeJS.Timeout | undefined
 let previousLive = false
 let refreshNeeded = false
@@ -45,8 +47,8 @@ function changed(full = false) {
     }, 90)
 }
 const heartbeat = setInterval(() => {
-  for (const [res, expiry] of views) {
-    if (expiry <= Date.now()) res.end()
+  for (const [res, view] of views) {
+    if (view.expires <= Date.now()) res.end()
     else res.write(':keepalive\n\n')
   }
 }, 20000)
@@ -54,8 +56,8 @@ const chat = new MainChat(home, changed)
 let lan: https.Server | undefined
 let address = ''
 function closeLan(revoked = false) {
-  for (const [res, expiry] of views) {
-    if (Number.isFinite(expiry)) res.end(revoked ? 'event: revoked\ndata: revoked\n\n' : '')
+  for (const [res, view] of views) {
+    if (Number.isFinite(view.expires)) res.end(revoked ? 'event: revoked\ndata: revoked\n\n' : '')
   }
   lan?.close()
   lan?.closeAllConnections()
@@ -142,30 +144,50 @@ function handler(local: boolean) {
       const post = req.method === 'POST'
       if (req.method !== 'GET' && !post) return json({}, 405)
       if (post && (req.headers.origin !== origin || req.headers['x-home'] !== '1')) return json({}, 403)
-      if (!local && post && pathname === '/api/link') {
-        const id = pairing.exchange((await buffer(req, 120)).toString())
+      const ua = req.headers['user-agent']
+      if (!local && post && (pathname === '/api/link' || (recovery && pathname === '/api/recover'))) {
+        const code = (await buffer(req, 120)).toString()
+        const id =
+          recovery && pathname === '/api/recover'
+            ? recovery.redeem(code, () => pairing.trust(host, ua))
+            : pairing.exchange(code, ua)
         res.setHeader('Set-Cookie', deviceCookie(id, hosted?.pathname))
+        if (hosted) changed(true)
         return json({})
       }
+      const ceremony = /^\/api\/passkey\/(register|login|recovery)\/(options|verify)$/.exec(pathname)
+      // Check the session after receiving the whole device-management request.
+      const securityBody =
+        hosted && post && (ceremony || pathname === '/api/disconnect')
+          ? await buffer(req, ceremony ? 32768 : 64)
+          : undefined
       const device = local
         ? undefined
         : pairing.authenticate(host, req.headers.cookie, pathname === '/api/state')
-      const ceremony = /^\/api\/passkey\/(register|login)\/(options|verify)$/.exec(pathname)
-      if (hosted && passkeys && post && ceremony) {
-        const register = ceremony[1] === 'register'
-        if (register && !device) return json({ error: '请先配对设备' }, 401)
-        const owner = register ? device!.hash : undefined
+      if (hosted && passkeys && recovery && post && ceremony) {
+        const purpose = ceremony[1] as Purpose
+        if (purpose !== 'login' && !device) return json({ error: '请先配对设备' }, 401)
+        const owner = purpose === 'login' ? undefined : device!.hash
         if (ceremony[2] === 'options') {
-          const { options, cookie } = await passkeys.begin(owner)
+          const { options, cookie } = await passkeys.begin(purpose, owner)
           res.setHeader('Set-Cookie', cookie)
           return json(options)
         }
-        await passkeys.finish(req.headers.cookie || '', await buffer(req, 32768), owner)
-        if (register) changed(true)
-        else res.setHeader('Set-Cookie', deviceCookie(pairing.trust(host), hosted.pathname))
+        await passkeys.finish(req.headers.cookie || '', securityBody!, purpose, owner)
+        changed(true)
+        if (purpose === 'recovery') return json({ codes: recovery.issue() })
+        if (purpose === 'login')
+          res.setHeader('Set-Cookie', deviceCookie(pairing.trust(host, ua), hosted.pathname))
         return json({})
       }
-      if (!local && !device) return json({ error: '请先配对设备' }, 401)
+      if (!local && !device)
+        return json(
+          {
+            error: '请先配对设备',
+            hasPasskey: pathname === '/api/state' ? passkeys?.configured() : undefined,
+          },
+          401,
+        )
       if (device?.cookie) res.setHeader('Set-Cookie', device.cookie)
       // The shared HTTPS host rejects query strings. Keep older LAN clients working.
       let name = url.searchParams.get('name') || ''
@@ -184,6 +206,14 @@ function handler(local: boolean) {
             return json({
               local,
               hasPasskey: passkeys?.configured(),
+              access:
+                device && passkeys && recovery
+                  ? {
+                      devices: pairing.devices(host, device.hash, ua, req.headers['x-home-ipad'] === '1'),
+                      passkeyCreatedAt: passkeys.createdAt(),
+                      recoveryRemaining: recovery.remaining(),
+                    }
+                  : undefined,
               status: chat.status,
               error: chat.error,
               entries: home.list(),
@@ -196,7 +226,7 @@ function handler(local: boolean) {
           case '/api/events':
             res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' })
             res.write('data: connected\n\n')
-            views.set(res, device?.expires ?? Infinity)
+            views.set(res, { expires: device?.expires ?? Infinity, hash: device?.hash })
             res.once('close', () => views.delete(res))
             return
           case '/api/file': {
@@ -220,7 +250,19 @@ function handler(local: boolean) {
       } else {
         if (pathname === '/api/search') return json(home.list((await buffer(req, 8192)).toString()))
         if (local && pathname === '/api/pair') return json(await offer())
-        if (hosted && device && pathname === '/api/pair') return json(await pairing.offer(hosted.href))
+        if (hosted && device && pathname === '/api/pair')
+          return json(await pairing.offer(hosted.href, device.hash))
+        if (hosted && device && pathname === '/api/disconnect') {
+          const removed = pairing.disconnect(host, device.hash, securityBody!.toString())
+          for (const [stream, view] of views) {
+            if (view.hash === removed) {
+              views.delete(stream)
+              stream.end('event: revoked\ndata: revoked\n\n')
+            }
+          }
+          changed(true)
+          return json({})
+        }
         if (local && pathname === '/api/unpair') {
           pairing.revoke()
           closeLan(true)
@@ -281,6 +323,7 @@ if (hosted) {
     }
     if (req.method === 'POST' && req.url === '/revoke') {
       passkeys?.revoke()
+      recovery?.revoke()
       pairing.revoke()
       closeLan(true)
       return res.end('OK\n')
