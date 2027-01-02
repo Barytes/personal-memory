@@ -22,8 +22,11 @@ COPYFILE_DISABLE=1 tar --no-xattrs -C "$build/src/dist" -cf - . | ssh -o BatchMo
 ssh -o BatchMode=yes "$target" "bash -se -- '$remote' '$sha' '$stage'" <<'REMOTE'
 set -euo pipefail
 cd "$3"
-git clone --quiet --branch main --single-branch --depth=1 "$1" code
+# Keep project documents on GitHub. Only the application needs a working tree here.
+git clone --quiet --branch main --single-branch --depth=1 --filter=blob:none --no-checkout "$1" code
 test "$(git -C code rev-parse HEAD)" = "$2"
+git -C code sparse-checkout set --no-cone '/.gitignore' '/src/'
+git -C code checkout --quiet main
 mv dist code/src/dist
 export PATH=/opt/memory/runtime/node/bin:/usr/bin:/bin
 (cd code/src && nice -n 15 npm ci --cache "$3/cache" --no-audit --no-fund --ignore-scripts --omit=dev)

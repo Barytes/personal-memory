@@ -15,6 +15,7 @@ node_modules/
 /data/
 /private/
 /rules/USER.md
+/docs/product-definition.md
 /docs/interview-*.md
 *.jsonl
 *.db
