@@ -802,8 +802,11 @@ dialog::backdrop {
   letter-spacing: 5px;
   color: #292f29;
 }
+.generate,
 .gate .primary {
   width: 100%;
+}
+.gate .primary {
   margin-top: 14px;
 }
 .toast {
@@ -966,6 +969,43 @@ dialog::backdrop {
 @media (max-height: 460px) {
   .empty .intro,
   .privacy {
+    display: none;
+  }
+}
+
+.gate form {
+  width: min(100%, 312px);
+}
+.gate form p {
+  margin: 14px auto;
+  text-wrap: balance;
+}
+.gate input::placeholder {
+  font-size: 15px;
+  letter-spacing: 1px;
+}
+.passkey {
+  width: 100%;
+  border: 1px solid var(--line);
+  color: var(--green);
+  min-height: 44px;
+}
+.passkey-area {
+  border-top: 1px solid var(--line);
+  margin-top: 20px;
+  padding-top: 10px;
+}
+.passkey-area p {
+  margin-bottom: 12px;
+}
+.passkey-area svg {
+  vertical-align: middle;
+}
+.pairinfo strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 365px) {
+  .top .connect .lucide {
     display: none;
   }
 }

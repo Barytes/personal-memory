@@ -107,22 +107,28 @@ export class Pairing {
     return this.pin
   }
   async offer(url: string): Promise<Pair> {
-    this.issuePin(url)
-    const qr = await QRCode.toDataURL(url + '/#' + this.link, {
+    const pin = this.issuePin(url)
+    const expires = this.expires
+    const target = new URL(url)
+    target.hash = this.link
+    const qr = await QRCode.toDataURL(target.href, {
       width: 380,
       margin: 2,
       color: { dark: '#292b26' },
     })
-    return { url, qr, pin: this.pin, expires: this.expires }
+    return { url, qr, pin, expires }
   }
   exchange(value: string) {
     if (Date.now() >= this.expires || ++this.attempts > 5 || (value !== this.link && value !== this.pin))
       throw new BadInput('配对码不正确或已过期，请重新生成')
     this.expires = 0
+    return this.trust(this.host)
+  }
+  trust(host: string) {
     const id = token()
     this.db
       .prepare('INSERT INTO paired_devices VALUES (?,?,?)')
-      .run(digest(id), this.host, Date.now() + lifetime * 1000)
+      .run(digest(id), host, Date.now() + lifetime * 1000)
     return id
   }
   authenticate(host: string, cookie = '', renew = false) {
@@ -141,9 +147,9 @@ export class Pairing {
     // Avoid a SQLite write per streaming update.
     if (renew && expires - Number(device.expires) > 3600000) {
       this.db.prepare('UPDATE paired_devices SET expires=? WHERE digest=?').run(expires, hash)
-      return { expires, cookie: deviceCookie(id, this.path) }
+      return { hash, expires, cookie: deviceCookie(id, this.path) }
     }
-    return { expires: Number(device.expires) }
+    return { hash, expires: Number(device.expires) }
   }
   revoke() {
     this.expires = 0

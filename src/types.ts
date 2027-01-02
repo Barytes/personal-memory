@@ -14,5 +14,6 @@ export type State = {
   live: string | null
   step: string
   local: boolean
+  hasPasskey?: boolean
 }
 export type Pair = { url: string; qr: string; pin: string; expires: number }

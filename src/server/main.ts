@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { Home, BadInput, maxFile, picture, plain } from './home.ts'
 import { MainChat } from './codex.ts'
+import { Passkeys } from './passkeys.ts'
 import { privateAddress, Pairing, certificate, deviceCookie } from './pairing.ts'
 
 process.umask(0o077)
@@ -23,6 +24,7 @@ const dataDir = join(workspace, '.memory')
 const home = new Home(join(workspace, 'home'), dataDir)
 const port = Number(process.env.HOME_PORT || 4317)
 const pairing = new Pairing(home.db, hosted?.pathname)
+const passkeys = hosted && new Passkeys(home.db, hosted)
 const views = new Map<ServerResponse, number>()
 let push: NodeJS.Timeout | undefined
 let previousLive = false
@@ -148,6 +150,21 @@ function handler(local: boolean) {
       const device = local
         ? undefined
         : pairing.authenticate(host, req.headers.cookie, pathname === '/api/state')
+      const ceremony = /^\/api\/passkey\/(register|login)\/(options|verify)$/.exec(pathname)
+      if (hosted && passkeys && post && ceremony) {
+        const register = ceremony[1] === 'register'
+        if (register && !device) return json({ error: '请先配对设备' }, 401)
+        const owner = register ? device!.hash : undefined
+        if (ceremony[2] === 'options') {
+          const { options, cookie } = await passkeys.begin(owner)
+          res.setHeader('Set-Cookie', cookie)
+          return json(options)
+        }
+        await passkeys.finish(req.headers.cookie || '', await buffer(req, 32768), owner)
+        if (register) changed(true)
+        else res.setHeader('Set-Cookie', deviceCookie(pairing.trust(host), hosted.pathname))
+        return json({})
+      }
       if (!local && !device) return json({ error: '请先配对设备' }, 401)
       if (device?.cookie) res.setHeader('Set-Cookie', device.cookie)
       // The shared HTTPS host rejects query strings. Keep older LAN clients working.
@@ -166,6 +183,7 @@ function handler(local: boolean) {
           case '/api/state':
             return json({
               local,
+              hasPasskey: passkeys?.configured(),
               status: chat.status,
               error: chat.error,
               entries: home.list(),
@@ -202,6 +220,7 @@ function handler(local: boolean) {
       } else {
         if (pathname === '/api/search') return json(home.list((await buffer(req, 8192)).toString()))
         if (local && pathname === '/api/pair') return json(await offer())
+        if (hosted && device && pathname === '/api/pair') return json(await pairing.offer(hosted.href))
         if (local && pathname === '/api/unpair') {
           pairing.revoke()
           closeLan(true)
@@ -261,6 +280,7 @@ if (hosted) {
       return res.end(pairing.issuePin(hosted.href) + '\n')
     }
     if (req.method === 'POST' && req.url === '/revoke') {
+      passkeys?.revoke()
       pairing.revoke()
       closeLan(true)
       return res.end('OK\n')

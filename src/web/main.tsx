@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { browserSupportsWebAuthn, startAuthentication, startRegistration } from '@simplewebauthn/browser'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -12,6 +13,7 @@ import {
   Plus,
   PanelLeft,
   Smartphone,
+  KeyRound,
   RefreshCcw,
   LibraryBig,
   X,
@@ -93,28 +95,85 @@ function Modal({ label, children, close }: { label: string; children: ReactNode;
   )
 }
 
-function PairPhone({ close }: { close: () => void }) {
+function PasskeyButton({ register = false, done }: { register?: boolean; done: () => void }) {
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  if (!browserSupportsWebAuthn()) return null
+  async function verify() {
+    setPending(true)
+    setError('')
+    const path = register ? 'passkey/register/' : 'passkey/login/'
+    try {
+      const optionsJSON = await post(path + 'options')
+      const result = register
+        ? await startRegistration({ optionsJSON })
+        : await startAuthentication({ optionsJSON })
+      await post(path + 'verify', JSON.stringify(result))
+      done()
+    } catch {
+      setError(register ? '未能创建通行密钥，请重试。' : '未能验证通行密钥，也可以使用配对码连接。')
+    } finally {
+      setPending(false)
+    }
+  }
+  return (
+    <>
+      <button className="secondary passkey" type="button" disabled={pending} onClick={verify}>
+        <KeyRound />
+        {pending ? '等待确认…' : register ? '创建通行密钥' : '使用通行密钥登录'}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </>
+  )
+}
+
+function PairPhone({
+  close,
+  hasPasskey,
+  refresh,
+}: {
+  close: () => void
+  hasPasskey?: boolean
+  refresh: () => void
+}) {
   const [pair, setPair] = useState<Pair>()
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
   const load = () => {
     setError('')
     setPair(undefined)
+    setLoading(true)
     post('pair')
       .then(setPair)
       .catch((e) => setError(e.message))
+      .finally(() => setLoading(false))
   }
-  useEffect(load, [])
+  useEffect(() => {
+    if (!hosted) load()
+  }, [])
+  useEffect(() => {
+    if (!pair) return
+    const timer = setTimeout(
+      () => {
+        setPair(undefined)
+        setError('配对码已过期，请重新生成。')
+      },
+      Math.max(0, pair.expires - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [pair])
   return (
-    <Modal label="连接手机" close={close}>
+    <Modal label={hosted ? '连接设备' : '连接手机'} close={close}>
       <p>
-        在同一可信 Wi-Fi 下扫码。首次配对后，用同一浏览器打开下方地址即可。二维码和配对码 5
-        分钟内有效，限用一次。
+        {hosted
+          ? '用新设备扫码，或在登录页输入六位配对码。5 分钟内有效，限用一次。请只连接自己的设备。'
+          : '在同一可信 Wi-Fi 下扫码。首次配对后，用同一浏览器打开下方地址即可。二维码和配对码 5 分钟内有效，限用一次。'}
       </p>
       {pair ? (
         <>
           <img className="qr" alt="配对二维码" src={pair.qr} />
           <div className="pairinfo">
-            也可以在手机浏览器输入
+            {hosted ? '在新设备上打开' : '也可以在手机浏览器输入'}
             <br />
             <strong>{pair.url}</strong>
             <br />
@@ -122,27 +181,45 @@ function PairPhone({ close }: { close: () => void }) {
           </div>
         </>
       ) : (
-        <p>{error || '生成中…'}</p>
+        error && <p role="alert">{error}</p>
       )}
-      <p className="hint">
-        请核对自签名证书对应的地址。配对后可查看个人记忆、使用 Codex。浏览器会记住配对，连续 180
-        天未使用或断开所有手机后需重新配对。
-      </p>
+      {!hosted && (
+        <p className="hint">
+          请核对自签名证书对应的地址。配对后可查看个人记忆、使用 Codex。浏览器会记住配对，连续 180
+          天未使用或断开所有手机后需重新配对。
+        </p>
+      )}
       <div className="actions">
-        <button
-          className="danger"
-          onClick={() =>
-            post('unpair')
-              .then(close)
-              .catch((e) => setError(e.message))
-          }
-        >
-          断开所有手机
-        </button>
-        <button className="primary" onClick={load}>
-          重新生成
+        {!hosted && (
+          <button
+            className="danger"
+            onClick={() =>
+              post('unpair')
+                .then(close)
+                .catch((e) => setError(e.message))
+            }
+          >
+            断开所有手机
+          </button>
+        )}
+        <button className={hosted ? 'primary generate' : 'primary'} disabled={loading} onClick={load}>
+          {loading ? '生成中…' : pair ? '重新生成' : '生成配对码'}
         </button>
       </div>
+      {hosted && (
+        <div className="passkey-area">
+          {hasPasskey ? (
+            <p>
+              <Check /> 通行密钥已设置，可在已同步密钥的设备上直接登录。
+            </p>
+          ) : (
+            <>
+              <p>身边没有其他设备时，可用通行密钥登录。建议将它保存在可跨设备同步的密码管理器中。</p>
+              <PasskeyButton register done={refresh} />
+            </>
+          )}
+        </div>
+      )}
     </Modal>
   )
 }
@@ -492,13 +569,16 @@ function App() {
               void link(pin)
             }}
           >
-            <p>{hosted ? '输入服务器生成的六位配对码' : '输入 Mac「连接手机」里显示的六位配对码'}</p>
+            {hosted && <PasskeyButton done={() => void refresh()} />}
+            <p>{hosted ? '或在已登录设备上点「连接设备」' : '输入 Mac「连接手机」里显示的六位配对码'}</p>
             <input
               aria-label="配对码"
               inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="六位配对码"
               value={pin}
               maxLength={6}
-              onChange={(e) => setPin(e.target.value)}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
             />
             <button className="primary" disabled={pin.length !== 6}>
               连接
@@ -633,10 +713,10 @@ function App() {
                   ? '正在连接 Codex'
                   : 'Codex 离线'}
           </div>
-          {local && (
+          {(local || hosted) && (
             <button className="connect" onClick={() => setModal('phone')}>
               <Smartphone />
-              连接手机
+              {hosted ? '连接设备' : '连接手机'}
             </button>
           )}
         </header>
@@ -834,7 +914,13 @@ function App() {
           e.target.value = ''
         }}
       />
-      {modal === 'phone' && <PairPhone close={() => setModal(null)} />}
+      {modal === 'phone' && (
+        <PairPhone
+          close={() => setModal(null)}
+          hasPasskey={state.hasPasskey}
+          refresh={() => void refresh()}
+        />
+      )}
       {modal === 'note' && (
         <Note
           close={() => setModal(null)}
@@ -855,10 +941,10 @@ function App() {
             个人资料保存在 home/memory，交流按天归档到 home/conversations。删除原件不会清除历史对话中的内容。
           </p>
           <p>助手以只读方式查阅资料。提问和相关材料会发给 Codex 处理。请仅配对本人的设备。</p>
-          {local && (
+          {(local || hosted) && (
             <button className="primary" onClick={() => setModal('phone')}>
               <Link2 />
-              管理手机连接
+              {hosted ? '管理设备连接' : '管理手机连接'}
             </button>
           )}
         </Modal>
