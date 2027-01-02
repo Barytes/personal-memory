@@ -55,7 +55,13 @@ export class MainChat {
   private disconnect(message: string) {
     const proc = this.proc
     this.proc = undefined
-    proc?.kill()
+    if (proc && proc.exitCode === null && proc.signalCode === null) {
+      // Closing the stdio transport tells app-server to finish and release its session.
+      proc.stdin.end()
+      const timeout = setTimeout(() => proc.kill('SIGKILL'), 8000)
+      timeout.unref()
+      proc.once('exit', () => clearTimeout(timeout))
+    }
     for (const request of this.pending.values()) request.reject(Error(message))
     this.pending.clear()
     this.status = 'offline'

@@ -17,6 +17,7 @@ EnvironmentFile=/etc/memory.env
 ExecStart=/opt/memory/runtime/node/bin/node --experimental-strip-types server/main.ts --hosted
 Restart=on-failure
 RestartSec=5s
+KillMode=mixed
 TimeoutStopSec=15s
 StateDirectory=memory
 StateDirectoryMode=0700
